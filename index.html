@@ -60,6 +60,11 @@
       height: 100%;
     }
 
+    canvas:focus-visible {
+      outline: 2px solid rgba(216, 182, 110, .82);
+      outline-offset: -10px;
+    }
+
     .main-menu,
     .game-hud {
       position: absolute;
@@ -216,8 +221,8 @@
     .instructions-panel li::marker { color: #d8b66e; }
 
     .game-hud {
-      top: 18px;
-      right: 20px;
+      top: 16%;
+      right: 4%;
     }
 
     .game-hud .menu-button {
@@ -255,7 +260,7 @@
 <body>
   <main aria-label="Compass Caliper game">
     <div class="chart-frame">
-      <canvas id="chart" aria-label="A nautical sea chart with measurement stations, incoming part lanes, and a central azimuth caliper">
+      <canvas id="chart" tabindex="0" role="application" aria-keyshortcuts="A D ArrowLeft ArrowRight" aria-describedby="rig-controls" aria-label="A nautical sea chart with an adjustable azimuth caliper">
         Compass Caliper sea chart game environment.
       </canvas>
       <section id="main-menu" class="main-menu" aria-label="Main menu">
@@ -296,6 +301,11 @@
     A cartographer's sea chart. Three measurement stations surround a central azimuth needle.
     Incoming instrument parts wait in lanes along the lower edge of the chart.
   </p>
+  <p id="rig-controls" class="visually-hidden">
+    During play, press A to narrow the caliper jaws and D to widen them. Use the left and right arrow keys to rotate the azimuth needle.
+    Drag either jaw to adjust it independently, or drag the needle to set its bearing. The jaw opening is displayed in millimeters.
+  </p>
+  <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
   <script>
     (() => {
       "use strict";
@@ -309,6 +319,15 @@
         phase: "ready",
         elapsed: 0,
         heading: 28,
+        targetHeading: 28,
+        jawLeft: -70,
+        jawRight: 70,
+        targetJawLeft: -70,
+        targetJawRight: 70,
+        dragMode: null,
+        previousFrame: 0,
+        lastAnnouncement: -Infinity,
+        lastAnnouncedWidth: 50,
         stations: [
           { x: 262, y: 235, label: "A", reading: "042°", state: "set" },
           { x: 1018, y: 235, label: "B", reading: "318°", state: "waiting" },
@@ -331,6 +350,12 @@
         navy: "#0a2535"
       };
 
+      const RIG = { x: 640, y: 333 };
+      const JAW_UNIT = 2.8;
+      const MIN_JAW_GAP = 16 * JAW_UNIT;
+      const MAX_JAW_GAP = 80 * JAW_UNIT;
+      const JAW_RAIL_LIMIT = 130;
+
       const menu = document.querySelector("#main-menu");
       const titlePanel = document.querySelector("#title-panel");
       const instructionsPanel = document.querySelector("#instructions-panel");
@@ -348,10 +373,20 @@
         game.phase = "playing";
         menu.hidden = true;
         gameHud.hidden = false;
+        canvas.focus();
       }
 
       function restartGame() {
         game.heading = 28;
+        game.targetHeading = 28;
+        game.jawLeft = -70;
+        game.jawRight = 70;
+        game.targetJawLeft = -70;
+        game.targetJawRight = 70;
+        game.dragMode = null;
+        game.lastAnnouncedWidth = 50;
+        game.lastAnnouncement = -Infinity;
+        document.querySelector("#measurement-announcement").textContent = "";
         game.stations[0].reading = "042°";
         game.stations[0].state = "set";
         game.stations[1].reading = "318°";
@@ -508,10 +543,17 @@
       }
 
       function drawCaliper(time) {
-        const cx = 640;
-        const cy = 333;
+        const cx = RIG.x;
+        const cy = RIG.y;
         const angle = (game.heading - 90) * Math.PI / 180;
+        const opening = (game.jawRight - game.jawLeft) / JAW_UNIT;
         drawCompassRose(cx, cy, 82, time);
+
+        context.beginPath();
+        context.arc(cx, cy, 91, 0, Math.PI * 2);
+        context.strokeStyle = "rgba(120, 196, 178, .25)";
+        context.lineWidth = 1;
+        context.stroke();
 
         context.save();
         context.translate(cx, cy);
@@ -551,8 +593,44 @@
         context.fill();
 
         text("AZIMUTH NEEDLE", cx, cy - 111, 9, palette.ink, "center", 1.8);
-        text(`${String(game.heading).padStart(3, "0")}°`, cx + 140, cy - 4, 12, palette.gold, "left", 1.5);
-        text("CALIPER RIG  /  01", cx, cy + 120, 9, palette.muted, "center", 1.4);
+        text(`${String(Math.round(game.heading) % 360).padStart(3, "0")}°`, cx + 140, cy - 4, 12, palette.gold, "left", 1.5);
+        text("NAVIGATION BASE  /  TRUE NORTH", cx, cy + 105, 8, palette.muted, "center", 1.2);
+
+        const leftPost = game.jawLeft - 18;
+        const rightPost = game.jawRight + 18;
+        const beamY = cy + 52;
+        context.fillStyle = "rgba(8, 32, 43, .92)";
+        context.fillRect(cx - 154, beamY - 10, 308, 29);
+        context.strokeStyle = "rgba(216, 182, 110, .7)";
+        context.lineWidth = 1;
+        context.strokeRect(cx - 154, beamY - 10, 308, 29);
+        line(cx - 147, beamY + 1, cx + 147, beamY + 1, "rgba(224, 212, 173, .6)");
+
+        for (let mark = -50; mark <= 50; mark += 5) {
+          const tickX = cx + mark * JAW_UNIT;
+          const major = mark % 10 === 0;
+          line(tickX, beamY - (major ? 8 : 4), tickX, beamY + 4, major ? palette.ink : palette.muted, 1);
+          if (major) {
+            text(String(Math.abs(mark)), tickX, beamY + 11, 6, palette.muted, "center", .2);
+          }
+        }
+
+        context.strokeStyle = palette.teal;
+        context.lineWidth = 2;
+        line(cx + game.jawLeft, beamY - 8, cx + game.jawLeft, beamY + 17, palette.teal, 2);
+        line(cx + game.jawRight, beamY - 8, cx + game.jawRight, beamY + 17, palette.teal, 2);
+
+        context.strokeStyle = palette.gold;
+        context.lineWidth = 2;
+        line(cx + leftPost, cy - 17, cx + leftPost, beamY + 1, palette.gold, 3);
+        line(cx + leftPost, cy - 17, cx + game.jawLeft, cy - 17, palette.gold, 3);
+        line(cx + game.jawLeft, cy - 17, cx + game.jawLeft, cy + 1, palette.gold, 2);
+        line(cx + rightPost, cy - 17, cx + rightPost, beamY + 1, palette.gold, 3);
+        line(cx + rightPost, cy - 17, cx + game.jawRight, cy - 17, palette.gold, 3);
+        line(cx + game.jawRight, cy - 17, cx + game.jawRight, cy + 1, palette.gold, 2);
+
+        text(`VERNIER OPENING  ${opening.toFixed(1)} mm`, cx, cy + 94, 10, palette.teal, "center", 1.4);
+        text("A / D  JAWS     ← / →  BEARING     DRAG TO ADJUST", cx, 507, 7, palette.muted, "center", .8);
       }
 
       function drawLanes() {
@@ -589,19 +667,125 @@
       }
 
       function render(time) {
+        const delta = game.previousFrame ? Math.min(time - game.previousFrame, 50) : 16;
+        game.previousFrame = time;
+        const jawEase = 1 - Math.exp(-delta / 75);
+        const headingEase = 1 - Math.exp(-delta / 90);
+        game.jawLeft += (game.targetJawLeft - game.jawLeft) * jawEase;
+        game.jawRight += (game.targetJawRight - game.jawRight) * jawEase;
+        const headingDelta = ((game.targetHeading - game.heading + 540) % 360) - 180;
+        game.heading = (game.heading + headingDelta * headingEase + 360) % 360;
+
         game.elapsed = time;
         context.clearRect(0, 0, WIDTH, HEIGHT);
         drawBackground(time);
         drawHeader();
-        drawBearing(game.stations[0], { x: 640, y: 333 }, "042°", true);
-        drawBearing(game.stations[1], { x: 640, y: 333 }, "318°");
-        drawBearing(game.stations[2], { x: 640, y: 333 }, "— — —");
+        drawBearing(game.stations[0], RIG, "042°", true);
+        drawBearing(game.stations[1], RIG, "318°");
+        drawBearing(game.stations[2], RIG, "— — —");
         game.stations.forEach(drawStation);
         drawCaliper(time);
         drawLanes();
         drawScale();
         requestAnimationFrame(render);
       }
+
+      function canvasPoint(event) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (event.clientX - rect.left) * WIDTH / rect.width,
+          y: (event.clientY - rect.top) * HEIGHT / rect.height
+        };
+      }
+
+      function setJawOpening(widthPx) {
+        const gap = Math.max(MIN_JAW_GAP, Math.min(MAX_JAW_GAP, widthPx));
+        const midpoint = Math.max(
+          -JAW_RAIL_LIMIT + gap / 2,
+          Math.min(JAW_RAIL_LIMIT - gap / 2, (game.targetJawLeft + game.targetJawRight) / 2)
+        );
+        game.targetJawLeft = midpoint - gap / 2;
+        game.targetJawRight = midpoint + gap / 2;
+      }
+
+      function moveJaw(mode, x) {
+        if (mode === "left") {
+          const minimum = Math.max(-JAW_RAIL_LIMIT, game.targetJawRight - MAX_JAW_GAP);
+          const maximum = game.targetJawRight - MIN_JAW_GAP;
+          game.targetJawLeft = Math.max(minimum, Math.min(maximum, x - RIG.x));
+        } else if (mode === "right") {
+          const minimum = game.targetJawLeft + MIN_JAW_GAP;
+          const maximum = Math.min(JAW_RAIL_LIMIT, game.targetJawLeft + MAX_JAW_GAP);
+          game.targetJawRight = Math.max(minimum, Math.min(maximum, x - RIG.x));
+        }
+      }
+
+      function announceMeasurement(force = false) {
+        const width = (game.targetJawRight - game.targetJawLeft) / JAW_UNIT;
+        const now = performance.now();
+        if (Math.abs(width - game.lastAnnouncedWidth) < .5 || (!force && now - game.lastAnnouncement < 300)) return;
+        game.lastAnnouncedWidth = width;
+        game.lastAnnouncement = now;
+        document.querySelector("#measurement-announcement").textContent =
+          `Caliper jaw opening ${width.toFixed(1)} millimeters.`;
+      }
+
+      canvas.addEventListener("pointerdown", (event) => {
+        if (game.phase !== "playing") return;
+        const point = canvasPoint(event);
+        const leftX = RIG.x + game.jawLeft;
+        const rightX = RIG.x + game.jawRight;
+        const jawHit = (x) => Math.abs(point.x - x) <= 14 && point.y >= RIG.y - 30 && point.y <= RIG.y + 72;
+        const dx = point.x - RIG.x;
+        const dy = point.y - RIG.y;
+        const angle = (game.targetHeading - 90) * Math.PI / 180;
+        const along = dx * Math.cos(angle) + dy * Math.sin(angle);
+        const across = -dx * Math.sin(angle) + dy * Math.cos(angle);
+
+        if (jawHit(leftX)) game.dragMode = "left";
+        else if (jawHit(rightX)) game.dragMode = "right";
+        else if (Math.abs(across) <= 14 && along >= -112 && along <= 142) game.dragMode = "needle";
+        else return;
+
+        canvas.focus();
+        canvas.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+
+      canvas.addEventListener("pointermove", (event) => {
+        if (!game.dragMode || game.phase !== "playing") return;
+        const point = canvasPoint(event);
+        if (game.dragMode === "left" || game.dragMode === "right") {
+          moveJaw(game.dragMode, point.x);
+          announceMeasurement();
+        } else if (game.dragMode === "needle") {
+          const dx = point.x - RIG.x;
+          const dy = point.y - RIG.y;
+          game.targetHeading = (Math.atan2(dy, dx) * 180 / Math.PI + 450) % 360;
+        }
+      });
+
+      function stopDragging() {
+        if (game.dragMode === "left" || game.dragMode === "right") announceMeasurement(true);
+        game.dragMode = null;
+      }
+      canvas.addEventListener("pointerup", stopDragging);
+      canvas.addEventListener("pointercancel", stopDragging);
+      canvas.addEventListener("lostpointercapture", stopDragging);
+      canvas.addEventListener("keydown", (event) => {
+        if (game.phase !== "playing") return;
+        const key = event.key.toLowerCase();
+        if (key === "a" || key === "d") {
+          event.preventDefault();
+          const step = JAW_UNIT * .6;
+          const gap = game.targetJawRight - game.targetJawLeft;
+          setJawOpening(gap + (key === "d" ? step * 2 : -step * 2));
+          announceMeasurement();
+        } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          game.targetHeading = (game.targetHeading + (event.key === "ArrowRight" ? 2 : -2) + 360) % 360;
+        }
+      });
 
       document.querySelector("#start-button").addEventListener("click", startGame);
       document.querySelector("#instructions-button").addEventListener("click", () => {
