@@ -44,6 +44,8 @@
       box-shadow: 0 18px 70px rgba(0, 0, 0, .42), inset 0 0 0 4px rgba(11, 34, 43, .8);
     }
 
+    .chart-frame[hidden] { display: none; }
+
     .chart-frame::after {
       position: absolute;
       inset: 7px;
@@ -56,6 +58,185 @@
       display: block;
       width: 100%;
       height: 100%;
+    }
+
+    .main-menu,
+    .game-hud {
+      position: absolute;
+      z-index: 2;
+    }
+
+    .main-menu {
+      inset: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: rgba(5, 22, 32, .53);
+    }
+
+    .main-menu[hidden],
+    .game-hud[hidden],
+    .menu-panel[hidden] { display: none; }
+
+    .menu-compass {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: min(72%, 590px);
+      aspect-ratio: 1;
+      border: 1px solid rgba(216, 182, 110, .24);
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, transparent 0 42%, rgba(120, 196, 178, .07) 42.2% 42.5%, transparent 42.7%),
+        repeating-conic-gradient(from 0deg, rgba(216, 182, 110, .32) 0deg 0.25deg, transparent 0.25deg 11.25deg);
+      opacity: .62;
+      transform: translate(-50%, -50%);
+      animation: compass-drift 90s linear infinite;
+      pointer-events: none;
+    }
+
+    .menu-compass::before,
+    .menu-compass::after {
+      position: absolute;
+      inset: 10%;
+      border: 1px solid rgba(216, 182, 110, .18);
+      border-radius: 50%;
+      content: "";
+    }
+
+    .menu-compass::after {
+      inset: 27%;
+      border-color: rgba(120, 196, 178, .22);
+    }
+
+    .menu-panel {
+      position: relative;
+      width: min(540px, 86%);
+      max-height: 88%;
+      overflow-y: auto;
+      padding: clamp(20px, 4vw, 42px);
+      border: 1px solid rgba(216, 182, 110, .6);
+      border-radius: 4px;
+      background: rgba(7, 29, 42, .93);
+      box-shadow: 0 16px 60px rgba(0, 0, 0, .38), inset 0 0 0 4px rgba(216, 182, 110, .06);
+      text-align: center;
+    }
+
+    .menu-kicker,
+    .menu-meta {
+      color: #90a99f;
+      font-size: clamp(8px, 1vw, 10px);
+      letter-spacing: .22em;
+      text-transform: uppercase;
+    }
+
+    .menu-kicker { color: #d8b66e; }
+
+    .menu-panel h1 {
+      margin: 13px 0 10px;
+      color: #e0d4ad;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(30px, 5vw, 54px);
+      font-weight: 400;
+      letter-spacing: .07em;
+      line-height: 1.08;
+      text-transform: uppercase;
+    }
+
+    .menu-panel h1 span { display: block; }
+
+    .menu-description {
+      max-width: 390px;
+      margin: 0 auto 24px;
+      color: #b2c2b5;
+      font-size: clamp(12px, 1.5vw, 15px);
+      line-height: 1.7;
+    }
+
+    .menu-buttons {
+      display: grid;
+      gap: 9px;
+      width: min(250px, 100%);
+      margin: 0 auto;
+    }
+
+    .menu-button {
+      min-height: 42px;
+      padding: 10px 18px;
+      border: 1px solid rgba(216, 182, 110, .58);
+      border-radius: 2px;
+      background: rgba(17, 54, 66, .74);
+      color: #e0d4ad;
+      cursor: pointer;
+      font: inherit;
+      font-size: 11px;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+      transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+    }
+
+    .menu-button:hover,
+    .menu-button:focus-visible {
+      border-color: #d8b66e;
+      background: rgba(39, 89, 96, .9);
+      outline: 2px solid transparent;
+      transform: translateY(-1px);
+    }
+
+    .menu-button:focus-visible { box-shadow: 0 0 0 2px #071d2b, 0 0 0 4px #d8b66e; }
+
+    .menu-button.primary {
+      border-color: #78c4b2;
+      background: rgba(41, 106, 100, .72);
+      color: #e5e5cc;
+    }
+
+    .menu-meta { margin-top: 23px; }
+
+    .instructions-panel { text-align: left; }
+    .instructions-panel h2 {
+      margin: 10px 0 18px;
+      color: #e0d4ad;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(24px, 4vw, 34px);
+      font-weight: 400;
+      text-align: center;
+    }
+
+    .instructions-panel ol {
+      display: grid;
+      gap: 13px;
+      margin: 0 0 23px;
+      padding-left: 22px;
+      color: #b2c2b5;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .instructions-panel li::marker { color: #d8b66e; }
+
+    .game-hud {
+      top: 18px;
+      right: 20px;
+    }
+
+    .game-hud .menu-button {
+      min-height: 34px;
+      padding: 7px 12px;
+      font-size: 9px;
+    }
+
+    @keyframes compass-drift {
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
     }
 
     .visually-hidden {
@@ -77,6 +258,38 @@
       <canvas id="chart" aria-label="A nautical sea chart with measurement stations, incoming part lanes, and a central azimuth caliper">
         Compass Caliper sea chart game environment.
       </canvas>
+      <section id="main-menu" class="main-menu" aria-label="Main menu">
+        <div class="menu-compass" aria-hidden="true"></div>
+        <div id="title-panel" class="menu-panel">
+          <div class="menu-kicker">Hydrographic Survey · Sector 07</div>
+          <h1><span>Compass</span>Caliper</h1>
+          <p class="menu-description">
+            Set your sights, measure each instrument part, and keep the survey true.
+            Precision is the difference between a perfect fit and a rejected reading.
+          </p>
+          <div class="menu-buttons">
+            <button id="start-button" class="menu-button primary" type="button">Start Game</button>
+            <button id="instructions-button" class="menu-button" type="button">Instructions</button>
+            <button id="restart-button" class="menu-button" type="button">Restart</button>
+          </div>
+          <div class="menu-meta">Chart datum 04 · North is true</div>
+        </div>
+        <section id="instructions-panel" class="menu-panel instructions-panel" aria-labelledby="instructions-title" hidden>
+          <div class="menu-kicker">Field Guide · Measurement Protocol</div>
+          <h2 id="instructions-title">How to Survey</h2>
+          <ol>
+            <li>Read the incoming part's target width and its stated tolerance before measuring.</li>
+            <li>Adjust the caliper jaws until they match the part's width, then compare your reading to the target.</li>
+            <li>Sort the part into <strong>ACCEPT</strong> only when its measured width is within the exact stated tolerance. Sort parts outside that limit into <strong>REJECT</strong>; do not round an out-of-tolerance reading into a pass.</li>
+          </ol>
+          <div class="menu-buttons">
+            <button id="back-button" class="menu-button primary" type="button">Back to Menu</button>
+          </div>
+        </section>
+      </section>
+      <div id="game-hud" class="game-hud" hidden>
+        <button id="game-restart-button" class="menu-button" type="button">Restart</button>
+      </div>
     </div>
   </main>
   <p id="scene-description" class="visually-hidden">
@@ -117,6 +330,40 @@
         paper: "#c9c5a6",
         navy: "#0a2535"
       };
+
+      const menu = document.querySelector("#main-menu");
+      const titlePanel = document.querySelector("#title-panel");
+      const instructionsPanel = document.querySelector("#instructions-panel");
+      const gameHud = document.querySelector("#game-hud");
+
+      function showTitleMenu() {
+        menu.hidden = false;
+        titlePanel.hidden = false;
+        instructionsPanel.hidden = true;
+        gameHud.hidden = true;
+        game.phase = "ready";
+      }
+
+      function startGame() {
+        game.phase = "playing";
+        menu.hidden = true;
+        gameHud.hidden = false;
+      }
+
+      function restartGame() {
+        game.heading = 28;
+        game.stations[0].reading = "042°";
+        game.stations[0].state = "set";
+        game.stations[1].reading = "318°";
+        game.stations[1].state = "waiting";
+        game.stations[2].reading = "— — —";
+        game.stations[2].state = "waiting";
+        game.lanes.forEach((lane, index) => {
+          lane.label = `INBOUND 0${index + 1}`;
+          lane.status = "READY";
+        });
+        showTitleMenu();
+      }
 
       function resizeCanvas() {
         const rect = canvas.getBoundingClientRect();
@@ -356,6 +603,19 @@
         requestAnimationFrame(render);
       }
 
+      document.querySelector("#start-button").addEventListener("click", startGame);
+      document.querySelector("#instructions-button").addEventListener("click", () => {
+        titlePanel.hidden = true;
+        instructionsPanel.hidden = false;
+        document.querySelector("#back-button").focus();
+      });
+      document.querySelector("#back-button").addEventListener("click", () => {
+        instructionsPanel.hidden = true;
+        titlePanel.hidden = false;
+        document.querySelector("#instructions-button").focus();
+      });
+      document.querySelector("#restart-button").addEventListener("click", restartGame);
+      document.querySelector("#game-restart-button").addEventListener("click", restartGame);
       window.addEventListener("resize", resizeCanvas);
       resizeCanvas();
       requestAnimationFrame(render);
