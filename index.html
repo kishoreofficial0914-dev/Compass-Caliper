@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071d2b">
+  <title>Compass Caliper — Sea Chart</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", "Trebuchet MS", sans-serif;
+      background: #071d2b;
+      color: #dce8dc;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 45%, #14384a 0, #0b2738 58%, #061722 100%);
+    }
+
+    main {
+      width: min(100vw, 177.7778vh);
+      max-height: 100vh;
+      aspect-ratio: 16 / 9;
+      padding: clamp(8px, 1.5vw, 22px);
+    }
+
+    .chart-frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      border: 1px solid rgba(207, 190, 143, .72);
+      border-radius: 5px;
+      background: #0d3040;
+      box-shadow: 0 18px 70px rgba(0, 0, 0, .42), inset 0 0 0 4px rgba(11, 34, 43, .8);
+    }
+
+    .chart-frame::after {
+      position: absolute;
+      inset: 7px;
+      border: 1px solid rgba(215, 204, 164, .24);
+      content: "";
+      pointer-events: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <main aria-label="Compass Caliper game">
+    <div class="chart-frame">
+      <canvas id="chart" aria-label="A nautical sea chart with measurement stations, incoming part lanes, and a central azimuth caliper">
+        Compass Caliper sea chart game environment.
+      </canvas>
+    </div>
+  </main>
+  <p id="scene-description" class="visually-hidden">
+    A cartographer's sea chart. Three measurement stations surround a central azimuth needle.
+    Incoming instrument parts wait in lanes along the lower edge of the chart.
+  </p>
+  <script>
+    (() => {
+      "use strict";
+
+      const WIDTH = 1280;
+      const HEIGHT = 720;
+      const canvas = document.querySelector("#chart");
+      const context = canvas.getContext("2d");
+
+      const game = {
+        phase: "ready",
+        elapsed: 0,
+        heading: 28,
+        stations: [
+          { x: 262, y: 235, label: "A", reading: "042°", state: "set" },
+          { x: 1018, y: 235, label: "B", reading: "318°", state: "waiting" },
+          { x: 640, y: 465, label: "C", reading: "— — —", state: "waiting" }
+        ],
+        lanes: [
+          { x: 280, label: "INBOUND 01", part: "PIVOT PIN", status: "READY" },
+          { x: 640, label: "INBOUND 02", part: "SIGHT ARM", status: "READY" },
+          { x: 1000, label: "INBOUND 03", part: "INDEX PLATE", status: "READY" }
+        ]
+      };
+
+      const palette = {
+        ink: "#e0d4ad",
+        muted: "#90a99f",
+        faint: "rgba(191, 205, 180, .17)",
+        gold: "#d8b66e",
+        teal: "#78c4b2",
+        paper: "#c9c5a6",
+        navy: "#0a2535"
+      };
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        context.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
+      }
+
+      function line(x1, y1, x2, y2, color = palette.faint, width = 1) {
+        context.beginPath();
+        context.moveTo(x1, y1);
+        context.lineTo(x2, y2);
+        context.strokeStyle = color;
+        context.lineWidth = width;
+        context.stroke();
+      }
+
+      function text(value, x, y, size = 12, color = palette.ink, align = "left", tracking = 1.5) {
+        context.save();
+        context.font = `${size}px "Segoe UI", sans-serif`;
+        context.fillStyle = color;
+        context.textAlign = align;
+        context.textBaseline = "middle";
+        context.letterSpacing = `${tracking}px`;
+        context.fillText(value, x, y);
+        context.restore();
+      }
+
+      function drawBackground(time) {
+        const sea = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
+        sea.addColorStop(0, "#12394a");
+        sea.addColorStop(.52, "#0d3041");
+        sea.addColorStop(1, "#092635");
+        context.fillStyle = sea;
+        context.fillRect(0, 0, WIDTH, HEIGHT);
+
+        context.save();
+        context.strokeStyle = "rgba(155, 190, 175, .075)";
+        context.lineWidth = 1;
+        for (let y = 72; y < HEIGHT; y += 46) {
+          const drift = Math.sin(time * .00035 + y * .027) * 5;
+          context.beginPath();
+          context.moveTo(24, y);
+          context.bezierCurveTo(360, y - 8 + drift, 790, y + 11 - drift, WIDTH - 24, y - 2);
+          context.stroke();
+        }
+        context.restore();
+
+        context.save();
+        context.setLineDash([2, 8]);
+        context.strokeStyle = "rgba(204, 198, 158, .12)";
+        for (let x = 70; x < WIDTH; x += 64) line(x, 54, x, HEIGHT - 48, context.strokeStyle);
+        for (let y = 70; y < HEIGHT; y += 64) line(48, y, WIDTH - 48, y, context.strokeStyle);
+        context.restore();
+
+        context.strokeStyle = "rgba(221, 208, 162, .4)";
+        context.lineWidth = 1;
+        context.strokeRect(34, 34, WIDTH - 68, HEIGHT - 68);
+      }
+
+      function drawHeader() {
+        text("COMPASS  /  CALIPER", 66, 64, 14, palette.ink, "left", 3);
+        text("HYDROGRAPHIC SURVEY  ·  SECTOR 07", WIDTH - 66, 64, 11, palette.muted, "right", 1.8);
+        line(66, 88, WIDTH - 66, 88, "rgba(216, 182, 110, .45)");
+        text("AZIMUTH TRIANGULATION", 66, 113, 10, palette.gold, "left", 2.2);
+        text("CHART DATUM  04  /  NORTH", WIDTH - 66, 113, 10, palette.muted, "right", 1.5);
+      }
+
+      function drawCompassRose(x, y, radius, time) {
+        context.save();
+        context.translate(x, y);
+        context.strokeStyle = "rgba(211, 198, 155, .44)";
+        context.lineWidth = 1;
+        for (let i = 0; i < 32; i++) {
+          const angle = i * Math.PI / 16;
+          const major = i % 4 === 0;
+          const inner = radius - (major ? 14 : 7);
+          context.beginPath();
+          context.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+          context.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+          context.stroke();
+        }
+        context.beginPath();
+        context.arc(0, 0, radius - 19, 0, Math.PI * 2);
+        context.stroke();
+        const north = -Math.PI / 2;
+        context.beginPath();
+        context.moveTo(Math.cos(north) * (radius + 3), Math.sin(north) * (radius + 3));
+        context.lineTo(Math.cos(north) * (radius + 20), Math.sin(north) * (radius + 20));
+        context.strokeStyle = palette.gold;
+        context.lineWidth = 2;
+        context.stroke();
+        context.restore();
+        text("N", x, y - radius - 31, 10, palette.gold, "center", 2);
+        text("E", x + radius + 18, y, 9, palette.muted, "center", 1);
+        text("S", x, y + radius + 17, 9, palette.muted, "center", 1);
+        text("W", x - radius - 18, y, 9, palette.muted, "center", 1);
+      }
+
+      function drawStation(station, index) {
+        const active = station.state === "set";
+        const color = active ? palette.teal : "rgba(206, 195, 156, .52)";
+        context.save();
+        context.setLineDash([4, 5]);
+        context.strokeStyle = active ? "rgba(120, 196, 178, .44)" : "rgba(206, 195, 156, .2)";
+        context.beginPath();
+        context.arc(station.x, station.y, 54, 0, Math.PI * 2);
+        context.stroke();
+        context.restore();
+
+        context.beginPath();
+        context.arc(station.x, station.y, 23, 0, Math.PI * 2);
+        context.fillStyle = "rgba(8, 32, 43, .78)";
+        context.fill();
+        context.strokeStyle = color;
+        context.lineWidth = 1.5;
+        context.stroke();
+        line(station.x - 33, station.y, station.x + 33, station.y, color, 1);
+        line(station.x, station.y - 33, station.x, station.y + 33, color, 1);
+        context.beginPath();
+        context.arc(station.x, station.y, 3, 0, Math.PI * 2);
+        context.fillStyle = palette.gold;
+        context.fill();
+
+        text(`STATION ${station.label}`, station.x, station.y + 76, 10, palette.ink, "center", 1.7);
+        text(station.reading, station.x, station.y + 96, 11, active ? palette.teal : palette.muted, "center", 1.4);
+        text(`FIX 0${index + 1}`, station.x, station.y - 43, 8, palette.muted, "center", 1.2);
+      }
+
+      function drawBearing(from, to, label, active = false) {
+        const angle = Math.atan2(to.y - from.y, to.x - from.x);
+        const startX = from.x + Math.cos(angle) * 25;
+        const startY = from.y + Math.sin(angle) * 25;
+        const endX = to.x - Math.cos(angle) * 57;
+        const endY = to.y - Math.sin(angle) * 57;
+        context.save();
+        context.setLineDash(active ? [] : [5, 8]);
+        line(startX, startY, endX, endY, active ? "rgba(120, 196, 178, .65)" : "rgba(216, 182, 110, .32)", active ? 1.5 : 1);
+        context.restore();
+        text(label, (startX + endX) / 2, (startY + endY) / 2 - 10, 8, palette.muted, "center", 1);
+      }
+
+      function drawCaliper(time) {
+        const cx = 640;
+        const cy = 333;
+        const angle = (game.heading - 90) * Math.PI / 180;
+        drawCompassRose(cx, cy, 82, time);
+
+        context.save();
+        context.translate(cx, cy);
+        context.rotate(angle);
+        context.fillStyle = "rgba(216, 182, 110, .19)";
+        context.strokeStyle = palette.gold;
+        context.lineWidth = 1.5;
+        context.beginPath();
+        context.moveTo(0, -5);
+        context.lineTo(135, 0);
+        context.lineTo(0, 5);
+        context.closePath();
+        context.fill();
+        context.stroke();
+        context.beginPath();
+        context.moveTo(0, 0);
+        context.lineTo(-105, -30);
+        context.lineTo(-96, 0);
+        context.lineTo(-105, 30);
+        context.closePath();
+        context.fillStyle = "rgba(120, 196, 178, .12)";
+        context.fill();
+        context.strokeStyle = "rgba(120, 196, 178, .75)";
+        context.stroke();
+        context.restore();
+
+        context.beginPath();
+        context.arc(cx, cy, 13, 0, Math.PI * 2);
+        context.fillStyle = "#173b48";
+        context.fill();
+        context.strokeStyle = palette.gold;
+        context.lineWidth = 2;
+        context.stroke();
+        context.beginPath();
+        context.arc(cx, cy, 4, 0, Math.PI * 2);
+        context.fillStyle = palette.paper;
+        context.fill();
+
+        text("AZIMUTH NEEDLE", cx, cy - 111, 9, palette.ink, "center", 1.8);
+        text(`${String(game.heading).padStart(3, "0")}°`, cx + 140, cy - 4, 12, palette.gold, "left", 1.5);
+        text("CALIPER RIG  /  01", cx, cy + 120, 9, palette.muted, "center", 1.4);
+      }
+
+      function drawLanes() {
+        const y = 603;
+        line(66, 550, WIDTH - 66, 550, "rgba(216, 182, 110, .36)");
+        text("PARTS IN TRANSIT", 66, 573, 9, palette.gold, "left", 2);
+        game.lanes.forEach((lane) => {
+          const x = lane.x;
+          context.strokeStyle = "rgba(185, 198, 172, .32)";
+          context.lineWidth = 1;
+          context.strokeRect(x - 112, y - 13, 224, 57);
+          context.beginPath();
+          context.arc(x - 91, y + 15, 6, 0, Math.PI * 2);
+          context.strokeStyle = palette.teal;
+          context.stroke();
+          text(lane.label, x - 75, y - 1, 8, palette.muted, "left", 1.1);
+          text(lane.part, x - 75, y + 17, 10, palette.ink, "left", 1.2);
+          text(lane.status, x + 97, y + 16, 7, palette.teal, "right", .8);
+        });
+      }
+
+      function drawScale() {
+        const x = 68;
+        const y = 672;
+        line(x, y, x + 120, y, palette.ink);
+        for (let i = 0; i <= 4; i++) {
+          const tickX = x + i * 30;
+          line(tickX, y - (i % 2 === 0 ? 5 : 3), tickX, y + 4, palette.ink);
+        }
+        text("0", x, y - 10, 7, palette.muted, "center", 0);
+        text("5 NM", x + 120, y - 10, 7, palette.muted, "right", .5);
+        text("LAT  18° 24' N     LONG  064° 12' W", WIDTH / 2, y, 8, palette.muted, "center", 1.4);
+        text("SURVEY LOG  /  07:42 UTC", WIDTH - 68, y, 8, palette.muted, "right", 1.2);
+      }
+
+      function render(time) {
+        game.elapsed = time;
+        context.clearRect(0, 0, WIDTH, HEIGHT);
+        drawBackground(time);
+        drawHeader();
+        drawBearing(game.stations[0], { x: 640, y: 333 }, "042°", true);
+        drawBearing(game.stations[1], { x: 640, y: 333 }, "318°");
+        drawBearing(game.stations[2], { x: 640, y: 333 }, "— — —");
+        game.stations.forEach(drawStation);
+        drawCaliper(time);
+        drawLanes();
+        drawScale();
+        requestAnimationFrame(render);
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
