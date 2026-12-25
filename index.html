@@ -397,6 +397,127 @@
     .sort-status.perfect { color: #f0d58e; }
     .sort-status.clean { color: #78c4b2; }
     .sort-status.mistake { color: #ed8c78; }
+
+    .hud-readouts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 5px;
+    }
+
+    .hud-readout {
+      min-width: 0;
+      padding: 3px 4px;
+      border: 1px solid rgba(120, 196, 178, .2);
+      background: rgba(120, 196, 178, .045);
+    }
+
+    .hud-readout.target { grid-column: 1 / -1; }
+
+    .hud-readout span,
+    .hud-section-label {
+      display: block;
+      color: #90a99f;
+      font-size: 6px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .hud-readout strong {
+      display: block;
+      margin-top: 2px;
+      color: #e0d4ad;
+      font-size: 8px;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .incoming-panel {
+      margin-top: 5px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(216, 182, 110, .2);
+    }
+
+    .incoming-indicators {
+      margin-top: 3px;
+      color: #b2c2b5;
+      font-size: 7px;
+      line-height: 1.5;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+
+    .storm-indicator {
+      margin-top: 5px;
+      padding: 4px;
+      border: 1px solid rgba(120, 196, 178, .28);
+      color: #78c4b2;
+      font-size: 7px;
+      font-weight: 600;
+      letter-spacing: .06em;
+      line-height: 1.4;
+      text-transform: uppercase;
+    }
+
+    .storm-indicator.warning { border-color: #f0d58e; color: #f0d58e; }
+    .storm-indicator.active { border-color: #ed8c78; color: #ed8c78; }
+
+    .notification-stack {
+      position: absolute;
+      z-index: 3;
+      top: 16%;
+      left: 50%;
+      display: grid;
+      gap: 5px;
+      width: min(270px, 52%);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .game-notification {
+      padding: 7px 10px;
+      border: 1px solid rgba(216, 182, 110, .56);
+      border-left: 3px solid #d8b66e;
+      background: rgba(7, 29, 42, .94);
+      box-shadow: 0 5px 18px rgba(0, 0, 0, .35);
+      text-align: center;
+      animation: notification-enter .24s ease-out both;
+    }
+
+    .game-notification strong {
+      display: block;
+      color: #f0d58e;
+      font-size: 9px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .game-notification span {
+      display: block;
+      margin-top: 2px;
+      color: #dce8dc;
+      font-size: 8px;
+      line-height: 1.4;
+    }
+
+    .game-notification.clean-pass { border-left-color: #78c4b2; }
+    .game-notification.clean-pass strong,
+    .game-notification.combo-increased strong { color: #78c4b2; }
+    .game-notification.incorrect-measurement,
+    .game-notification.storm-approaching { border-left-color: #ed8c78; }
+    .game-notification.incorrect-measurement strong,
+    .game-notification.storm-approaching strong { color: #ed8c78; }
+    .game-notification.leaving { animation: notification-leave .22s ease-in both; }
+
+    @keyframes notification-enter {
+      from { opacity: 0; transform: translateY(-8px) scale(.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes notification-leave {
+      to { opacity: 0; transform: translateY(-5px) scale(.98); }
+    }
+
     .score-total {
       display: flex;
       align-items: baseline;
@@ -544,6 +665,11 @@
       }
     }
 
+    @media (prefers-reduced-motion: reduce) {
+      .game-notification,
+      .game-notification.leaving { animation: none; }
+    }
+
     .visually-hidden {
       position: absolute;
       width: 1px;
@@ -632,6 +758,17 @@
           </div>
           <div id="sort-active-part" class="sort-active-part">Waiting for a part</div>
           <output id="sort-status" class="sort-status" aria-live="polite" aria-atomic="true">A part will be ready when it reaches a station.</output>
+          <div class="hud-readouts" aria-label="Live measurement readouts">
+            <div class="hud-readout"><span>Caliper opening</span><strong id="measurement-readout">50.0 mm</strong></div>
+            <div class="hud-readout"><span>Active station</span><strong id="station-readout">Station A</strong></div>
+            <div class="hud-readout"><span>Azimuth</span><strong id="azimuth-readout">028°</strong></div>
+            <div class="hud-readout target"><span>Part width · tolerance band</span><strong id="target-readout">Waiting for a part</strong></div>
+          </div>
+          <div class="incoming-panel" aria-label="Incoming part lanes">
+            <span class="hud-section-label">Incoming parts</span>
+            <div id="incoming-indicators" class="incoming-indicators">Lane 1 · waiting</div>
+          </div>
+          <div id="storm-indicator" class="storm-indicator" role="status" aria-live="off">Calm waters · no storms</div>
           <div class="score-total"><span>Score</span><strong id="current-score">0</strong></div>
           <div class="combo-readout">
             <span id="current-combo">COMBO 0 · ×1.00</span>
@@ -651,6 +788,7 @@
         </section>
         <button id="game-restart-button" class="menu-button" type="button">Restart</button>
       </div>
+      <div id="notification-stack" class="notification-stack" aria-live="polite" aria-relevant="additions" aria-atomic="false"></div>
       <output id="jaw-readout" class="jaw-readout" aria-live="off" hidden>OPENING 50.0 mm</output>
     </div>
   </main>
@@ -719,6 +857,7 @@
         rejectedParts: 0,
         timerDeadline: 0,
         stormEpoch: 0,
+        stormNotificationCycle: -1,
         timerBonusUntil: 0,
         timerBoostUntil: 0,
         timerBonusSeconds: 0,
@@ -829,6 +968,13 @@
       const levelProgress = document.querySelector("#level-progress");
       const sortActivePart = document.querySelector("#sort-active-part");
       const sortStatus = document.querySelector("#sort-status");
+      const measurementReadout = document.querySelector("#measurement-readout");
+      const targetReadout = document.querySelector("#target-readout");
+      const stationReadout = document.querySelector("#station-readout");
+      const azimuthReadout = document.querySelector("#azimuth-readout");
+      const incomingIndicators = document.querySelector("#incoming-indicators");
+      const stormIndicator = document.querySelector("#storm-indicator");
+      const notificationStack = document.querySelector("#notification-stack");
       const currentScore = document.querySelector("#current-score");
       const currentCombo = document.querySelector("#current-combo");
       const highestCombo = document.querySelector("#highest-combo");
@@ -845,6 +991,7 @@
       }
 
       function showTitleMenu() {
+        clearGameNotifications();
         menu.hidden = false;
         titlePanel.hidden = false;
         instructionsPanel.hidden = true;
@@ -989,6 +1136,28 @@
         }
       }
 
+      function showGameNotification(title, detail, type) {
+        const notification = document.createElement("div");
+        notification.className = `game-notification ${type}`;
+        const heading = document.createElement("strong");
+        const description = document.createElement("span");
+        heading.textContent = title;
+        description.textContent = detail;
+        notification.append(heading, description);
+        notificationStack.append(notification);
+        while (notificationStack.children.length > 4) {
+          notificationStack.firstElementChild.remove();
+        }
+        window.setTimeout(() => {
+          notification.classList.add("leaving");
+          window.setTimeout(() => notification.remove(), 240);
+        }, 2400);
+      }
+
+      function clearGameNotifications() {
+        notificationStack.textContent = "";
+      }
+
       function applyPositionPenalty(active, time) {
         const { part } = active;
         if (game.level !== 2 || part.positionPenaltyApplied) return;
@@ -1008,6 +1177,7 @@
           comboMultiplier: 1,
           expiresAt: part.positionPenaltyUntil
         };
+        showGameNotification("MISPOSITIONED", `Station ${game.stations[active.lane.stationIndex].label} required · 5s penalty`, "incorrect-measurement");
         playSortFeedback(false);
       }
 
@@ -1091,6 +1261,14 @@
           if (grade === "perfect" && choice === "accept") game.perfectPasses += 1;
           const bonusSeconds = awardTimeBonus(grade, comboMultiplier, extraTimerSeconds);
           message += ` +${pointsAwarded} pts · ×${comboMultiplier.toFixed(2)} combo · +${bonusSeconds.toFixed(1)}s.`;
+          const outcomeTitle = grade === "perfect" ? "PERFECT MATCH" : "CLEAN PASS";
+          const outcomeType = grade === "perfect" ? "perfect-match" : "clean-pass";
+          showGameNotification(outcomeTitle,
+            `${reading.toFixed(1)} mm · +${pointsAwarded} pts · +${bonusSeconds.toFixed(1)}s`,
+            outcomeType);
+          showGameNotification("COMBO INCREASED",
+            `Combo ${game.combo} · ×${comboMultiplier.toFixed(2)}`,
+            "combo-increased");
           if (perfectStreakBonus) {
             message += ` PERFECT STREAK ${game.perfectStreak} · +${Math.round(perfectStreakBonus * comboMultiplier)} bonus.`;
           }
@@ -1108,6 +1286,9 @@
           game.perfectStreak = 0;
           game.multiNodeStations = [];
           message += " Combo reset · +0 pts.";
+          showGameNotification("INCORRECT MEASUREMENT",
+            `Δ ${signedDifference} · target ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm`,
+            "incorrect-measurement");
         }
         game.sortFeedback = {
           id: part.id,
@@ -1217,12 +1398,71 @@
         setTextContent(levelProgress, `${game.levelSorted} / ${level.quota}`);
       }
 
+      function syncGameplayReadouts(active, storms, time) {
+        const lanes = game.lanes.slice(0, currentLevel().laneCount);
+        const nextPart = lanes.find((lane) => lane.part && lane.part.state !== "departing")?.part || null;
+        const targetPart = active?.part || nextPart;
+        const selectedStation = game.selectedTarget?.type === "station"
+          ? game.selectedTarget.index
+          : game.selectedTarget?.type === "lane"
+            ? game.lanes[game.selectedTarget.index].stationIndex
+            : null;
+        const stationIndex = selectedStation ?? active?.part.stationIndex ?? targetPart?.stationIndex ?? 0;
+        const station = game.stations[stationIndex];
+        setTextContent(measurementReadout,
+          `${((game.jawRight - game.jawLeft) / JAW_UNIT).toFixed(1)} mm`);
+        setTextContent(targetReadout, targetPart
+          ? `#${String(targetPart.id).padStart(4, "0")} · ${targetPart.width.toFixed(1)} mm · ${targetPart.targetMin.toFixed(1)}–${targetPart.targetMax.toFixed(1)} mm`
+          : "No incoming target");
+        setTextContent(stationReadout, `Station ${station.label}`);
+        setTextContent(azimuthReadout, formatBearing(game.heading));
+        setTextContent(incomingIndicators, lanes.map((lane, index) => {
+          const part = lane.part;
+          if (!part) {
+            const delay = Number.isFinite(lane.nextSpawnAt) && lane.nextSpawnAt > time
+              ? ` · reloading ${Math.ceil((lane.nextSpawnAt - time) / 1000)}s`
+              : " · clear";
+            return `L${index + 1}${delay}`;
+          }
+          const state = part.state === "docked" ? "AT STATION"
+            : part.state === "departing" ? "DEPARTING"
+              : part.state === "queued" ? "QUEUED" : "INBOUND";
+          const destination = game.stations[part.stationIndex].label;
+          return `L${index + 1} · #${String(part.id).padStart(4, "0")} → ${destination} · ${part.width.toFixed(1)} mm · ${state}${part.highValue ? " · PRECISION" : ""}`;
+        }).join("\n"));
+
+        stormIndicator.classList.remove("clear", "warning", "active");
+        if (game.level !== 2) {
+          stormIndicator.classList.add("clear");
+          setTextContent(stormIndicator, "Calm waters · no storms");
+          return;
+        }
+        const storm = storms[0];
+        if (storm?.phase === "warning") {
+          stormIndicator.classList.add("warning");
+          setTextContent(stormIndicator, `Storm approaching · ${storm.secondsRemaining}s`);
+          const cycle = Math.floor(Math.max(0, time - game.stormEpoch) / STORM_CYCLE_MS);
+          if (game.stormNotificationCycle !== cycle) {
+            game.stormNotificationCycle = cycle;
+            showGameNotification("STORM APPROACHING", `Routes may be obstructed in ${storm.secondsRemaining}s`, "storm-approaching");
+          }
+        } else if (storm?.phase === "active") {
+          stormIndicator.classList.add("active");
+          setTextContent(stormIndicator, "Storm active · check routes");
+        } else {
+          stormIndicator.classList.add("clear");
+          setTextContent(stormIndicator, "Storms clear");
+        }
+      }
+
       function syncSortingControls(time) {
         const active = game.phase === "playing" ? getActivePart() : null;
         const stationIndex = active ? active.lane.stationIndex : 0;
-        const storm = getStormState(time);
+        const storms = getStormStates(time);
+        const storm = storms[0] || null;
         const stormBlocked = Boolean(active && stationRouteBlocked(stationIndex, time));
         const stationAimed = isStationAimed(stationIndex, time);
+        syncGameplayReadouts(active, storms, time);
         const feedback = game.sortFeedback && time < game.sortFeedback.expiresAt
           ? game.sortFeedback
           : null;
@@ -1347,6 +1587,7 @@
       function failLevel() {
         if (game.phase !== "playing") return;
         const level = currentLevel();
+        clearGameNotifications();
         game.phase = "failed";
         game.activePartId = null;
         game.dragMode = null;
@@ -1411,6 +1652,7 @@
       function startGame(resetRun = true) {
         const now = performance.now();
         const level = currentLevel();
+        clearGameNotifications();
         game.phase = "playing";
         gameHud.classList.toggle("level-two", game.level === 2);
         menu.hidden = true;
@@ -1420,6 +1662,7 @@
         jawReadout.hidden = false;
         game.timerDeadline = now + level.timeMs;
         game.stormEpoch = game.level === 2 ? now : 0;
+        game.stormNotificationCycle = -1;
         game.timerBonusUntil = 0;
         game.timerBoostUntil = 0;
         game.timerBonusSeconds = 0;
