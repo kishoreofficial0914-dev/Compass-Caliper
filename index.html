@@ -129,6 +129,10 @@
       text-align: center;
     }
 
+    #title-panel { padding: clamp(18px, 3vw, 32px); }
+    #title-panel .menu-description { margin-bottom: 16px; }
+    #title-panel .menu-meta { margin-top: 14px; }
+
     .menu-kicker,
     .menu-meta {
       color: #90a99f;
@@ -223,24 +227,26 @@
     .instructions-panel li::marker { color: #d8b66e; }
 
     .game-hud {
-      top: 16%;
-      right: auto;
-      left: 1%;
+      top: 3%;
+      right: 1%;
+      left: auto;
       display: grid;
       justify-items: start;
-      gap: 7px;
-      width: min(220px, 15%);
+      gap: 4px;
+      width: min(240px, 30%);
+      max-height: 94%;
+      overflow-y: auto;
     }
 
     .game-hud .menu-button {
-      min-height: 34px;
-      padding: 7px 12px;
-      font-size: 9px;
+      min-height: 28px;
+      padding: 5px 10px;
+      font-size: 8px;
     }
 
     .sort-panel {
       width: 100%;
-      padding: 8px 9px;
+      padding: 6px 8px;
       border: 1px solid rgba(216, 182, 110, .58);
       background: rgba(7, 29, 42, .94);
       box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
@@ -270,12 +276,47 @@
 
     .sort-heading { color: #d8b66e; }
 
+    .lesson-guide {
+      padding: 4px 7px;
+      border: 1px solid rgba(120, 196, 178, .45);
+      background: rgba(7, 29, 42, .94);
+    }
+
+    .lesson-heading {
+      margin-bottom: 3px;
+      color: #78c4b2;
+      font-size: 7px;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .lesson-instruction {
+      color: #c5d1c5;
+      font-size: 8px;
+      line-height: 1.5;
+    }
+
+    .lesson-progress {
+      display: flex;
+      justify-content: space-between;
+      gap: 5px;
+      margin-top: 4px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(120, 196, 178, .25);
+      color: #90a99f;
+      font-size: 7px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .lesson-progress strong { color: #f0d58e; }
+
     .timer-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin: 6px 0;
-      padding: 5px 0;
+      margin: 4px 0;
+      padding: 3px 0;
       border-top: 1px solid rgba(216, 182, 110, .26);
       border-bottom: 1px solid rgba(216, 182, 110, .26);
     }
@@ -325,7 +366,7 @@
     }
 
     .sort-status {
-      min-height: 28px;
+      min-height: 22px;
       color: #b2c2b5;
       font-size: 8px;
       line-height: 1.45;
@@ -383,12 +424,12 @@
     .sort-actions {
       display: flex;
       gap: 6px;
-      margin-top: 7px;
+      margin-top: 5px;
     }
 
     .sort-action {
       flex: 1;
-      min-height: 30px;
+      min-height: 26px;
       padding: 6px 8px;
       border: 1px solid;
       border-radius: 2px;
@@ -492,37 +533,44 @@
       <section id="main-menu" class="main-menu" aria-label="Main menu">
         <div class="menu-compass" aria-hidden="true"></div>
         <div id="title-panel" class="menu-panel">
-          <div class="menu-kicker">Hydrographic Survey · Sector 07</div>
+          <div class="menu-kicker">First Survey · Calm Waters</div>
           <h1><span>Compass</span>Caliper</h1>
           <p class="menu-description">
-            Set your sights, measure each instrument part, and keep the survey true.
-            New components stream through the chart lanes, with sizes that grow more varied over time.
+            Learn the compass and vernier in a quiet chart sector. Measure predictable parts at Station A and complete five correct sorts.
           </p>
           <div class="menu-buttons">
-            <button id="start-button" class="menu-button primary" type="button">Start Game</button>
+            <button id="start-button" class="menu-button primary" type="button">Begin Level 1</button>
             <button id="instructions-button" class="menu-button" type="button">Instructions</button>
-            <button id="restart-button" class="menu-button" type="button">Restart</button>
           </div>
-          <div class="menu-meta">Chart datum 04 · North is true</div>
+          <div class="menu-meta">Three minutes · Five correct sorts · Station A</div>
         </div>
         <section id="instructions-panel" class="menu-panel instructions-panel" aria-labelledby="instructions-title" hidden>
-          <div class="menu-kicker">Field Guide · Measurement Protocol</div>
-          <h2 id="instructions-title">How to Survey</h2>
+          <div class="menu-kicker">Level 01 · Guided Field Exercise</div>
+          <h2 id="instructions-title">First Survey</h2>
           <ol>
-            <li>Read the incoming part's target width and its stated tolerance before measuring.</li>
-            <li>Each inbound lane sends a uniquely shaped, numbered part toward its matching measurement station. Compare its width with the displayed target range.</li>
-            <li>Use the arrow keys to rotate the azimuth needle (left/right: 1°, up/down: 0.1°; hold Shift for 10° or 1° steps). Click a station or inbound lane to aim at it, or drag the needle/compass ring. Match the part's width with A/D or the caliper jaws.</li>
-            <li>Each level starts with 90 seconds. When a part reaches its station, set the vernier opening to its displayed width. An exact width match earns PERFECT; an in-range measurement earns CLEAN; an invalid measurement or incorrect ACCEPT/REJECT choice is a MISTAKE. Clean sorts are worth 100 points and perfect sorts 150 before the combo multiplier. It starts at 1× and grows by 0.25× per additional consecutive correct sort, up to 3×; mistakes reset it.</li>
-            <li>Correct sorts extend the timer: CLEAN adds 3 seconds and PERFECT adds 5 seconds, both multiplied by the current combo. Run out of time and the survey fails.</li>
+            <li>Start by pointing the azimuth needle at the single measurement station, Station A. Click it or use the arrow keys; the bearing changes smoothly.</li>
+            <li>Follow the part from the inbound lane. Its measured width and acceptable target range are printed beside the part.</li>
+            <li>Adjust the vernier jaws until the opening matches the part width. Press A/D for 0.1 mm steps, hold Shift for 1 mm steps, or drag a jaw.</li>
+            <li>ACCEPT a part whose measured width is inside its target range. REJECT a part whose width is outside it. Exact measurements earn PERFECT; other correct sorts earn CLEAN.</li>
+            <li>Complete five correct sorts. The calm-water survey gives you three minutes, and correct sorts add bonus time based on your combo.</li>
           </ol>
           <div class="menu-buttons">
             <button id="back-button" class="menu-button primary" type="button">Back to Menu</button>
           </div>
         </section>
+        <section id="completion-panel" class="menu-panel instructions-panel" aria-labelledby="completion-title" hidden>
+          <div class="menu-kicker">Hydrographic Survey · Station A</div>
+          <h2 id="completion-title">First Survey Complete</h2>
+          <p class="menu-description">You completed the five-sort exercise and calibrated the compass and vernier.</p>
+          <p id="completion-summary" class="menu-meta"></p>
+          <div class="menu-buttons">
+            <button id="replay-button" class="menu-button primary" type="button">Replay Level 1</button>
+          </div>
+        </section>
         <section id="failure-panel" class="menu-panel instructions-panel" aria-labelledby="failure-title" hidden>
-          <div class="menu-kicker">Survey Log · Time Expired</div>
-          <h2 id="failure-title">Survey Failed</h2>
-          <p class="menu-description">The countdown reached zero before the survey was complete.</p>
+          <div class="menu-kicker">Calm Waters · Time Expired</div>
+          <h2 id="failure-title">Survey Paused</h2>
+          <p class="menu-description">The timer expired before the five-sort quota was complete. Restart the first survey when you're ready.</p>
           <p id="final-score" class="menu-meta"></p>
           <div class="menu-buttons">
             <button id="retry-button" class="menu-button primary" type="button">Retry Survey</button>
@@ -530,12 +578,20 @@
         </section>
       </section>
       <div id="game-hud" class="game-hud" aria-label="Part sorting controls" hidden>
+        <section class="lesson-guide" aria-label="Guided lesson">
+          <div class="lesson-heading">Level 1 · Calm Waters</div>
+          <div id="lesson-instruction" class="lesson-instruction" aria-live="polite" aria-atomic="true"></div>
+          <div class="lesson-progress">
+            <span>Correct sorts</span>
+            <strong id="level-progress">0 / 5</strong>
+          </div>
+        </section>
         <section class="sort-panel" aria-labelledby="sort-heading">
           <div id="sort-heading" class="sort-heading">Station Sort</div>
           <div id="timer-row" class="timer-row">
             <div>
               <span class="timer-label">Time remaining</span>
-              <strong id="timer-value" class="timer-value">01:30</strong>
+              <strong id="timer-value" class="timer-value">03:00</strong>
             </div>
             <output id="timer-bonus" class="timer-bonus" aria-live="polite" aria-atomic="true"></output>
           </div>
@@ -563,17 +619,17 @@
     </div>
   </main>
   <p id="scene-description" class="visually-hidden">
-    A cartographer's sea chart. Three measurement stations surround a central azimuth needle.
-    Numbered mechanical parts with measured widths and target tolerance ranges travel from three inbound lanes toward their matching stations.
+    A calm section of a cartographer's sea chart. One measurement station, Station A, sits beside a single inbound lane.
+    Predictable numbered mechanical parts travel toward the station for a guided five-sort exercise.
   </p>
   <p id="rig-controls" class="visually-hidden">
     During play, press A to narrow the caliper jaws and D to widen them in 0.1 millimeter steps; hold Shift for 1 millimeter steps.
     Use the left and right arrow keys to rotate the azimuth needle by 1 degree, or the up and down arrow keys for 0.1 degree steps. Hold Shift for 10 degree or 1 degree steps, respectively.
     Click a measurement station or inbound lane to aim at it. Drag the needle or compass ring to set a bearing. Drag either jaw to adjust it independently. The current bearing and jaw opening are displayed.
-    Incoming parts display an identification number, actual width, and target tolerance range. Part sizes become more varied as the survey continues.
-    When a part reaches a station, match the vernier opening to its width. An exact match is perfect; an in-range measurement is clean; an invalid measurement or incorrect sort choice is a mistake. ACCEPT readings inside the target range and REJECT readings outside it.
+    Incoming parts display an identification number, measured width, and target tolerance range.
+    When a part reaches the station, match the vernier opening to its width. An exact measurement is perfect; a correct in-range accept or out-of-range reject is clean; a measurement or sorting decision that misclassifies the part is a mistake.
     Correct consecutive sorts increase the combo multiplier, perfect passes earn bonus points, and mistakes reset the combo. The HUD shows score, highest combo, perfect passes, accepts, and rejects.
-    The level timer starts at 90 seconds. Clean sorts add 3 seconds and perfect sorts add 5 seconds, multiplied by the current combo. At zero, the level fails.
+    Level 1 takes place in calm waters with one station and one inbound lane. Complete five correct sorts within three minutes; correct sorts extend the timer.
   </p>
   <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
   <p id="part-announcement" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
@@ -606,6 +662,7 @@
         lastAnnouncedWidth: 50,
         partCount: 0,
         partSequence: 0,
+        levelSorted: 0,
         activePartId: null,
         sortFeedback: null,
         sortMistakes: 0,
@@ -647,7 +704,14 @@
       const MIN_JAW_GAP = 16 * JAW_UNIT;
       const MAX_JAW_GAP = 80 * JAW_UNIT;
       const JAW_RAIL_LIMIT = 130;
-      const LEVEL_TIME_MS = 90_000;
+      const LEVEL_ONE = {
+        quota: 5,
+        timeMs: 180_000,
+        stationCount: 1,
+        laneCount: 1,
+        travelDurationMs: 9000,
+        respawnDelayMs: 1800
+      };
       const PART_TYPES = [
         { name: "HEX BOLT", shape: "bolt", color: "#d8b66e" },
         { name: "SIGHT WASHER", shape: "washer", color: "#78c4b2" },
@@ -655,6 +719,13 @@
         { name: "PIVOT PIN", shape: "pin", color: "#d59672" },
         { name: "RETURN SPRING", shape: "spring", color: "#82b8d7" },
         { name: "MOUNT BRACKET", shape: "bracket", color: "#c0a3de" }
+      ];
+      const LEVEL_ONE_PARTS = [
+        { width: 48, targetMin: 47.6, targetMax: 48.4 },
+        { width: 50, targetMin: 49.6, targetMax: 50.4 },
+        { width: 45, targetMin: 44.6, targetMax: 45.4 },
+        { width: 52, targetMin: 51.6, targetMax: 52.4 },
+        { width: 46, targetMin: 48.6, targetMax: 49.4 }
       ];
       const PART_ROUTES = [
         { start: { x: 280, y: 548 }, control: { x: 115, y: 448 }, end: { x: 333, y: 300 } },
@@ -665,6 +736,7 @@
       const menu = document.querySelector("#main-menu");
       const titlePanel = document.querySelector("#title-panel");
       const instructionsPanel = document.querySelector("#instructions-panel");
+      const completionPanel = document.querySelector("#completion-panel");
       const failurePanel = document.querySelector("#failure-panel");
       const gameHud = document.querySelector("#game-hud");
       const jawReadout = document.querySelector("#jaw-readout");
@@ -673,6 +745,10 @@
       const timerBonus = document.querySelector("#timer-bonus");
       const finalScore = document.querySelector("#final-score");
       const retryButton = document.querySelector("#retry-button");
+      const replayButton = document.querySelector("#replay-button");
+      const completionSummary = document.querySelector("#completion-summary");
+      const lessonInstruction = document.querySelector("#lesson-instruction");
+      const levelProgress = document.querySelector("#level-progress");
       const sortActivePart = document.querySelector("#sort-active-part");
       const sortStatus = document.querySelector("#sort-status");
       const currentScore = document.querySelector("#current-score");
@@ -689,6 +765,7 @@
         menu.hidden = false;
         titlePanel.hidden = false;
         instructionsPanel.hidden = true;
+        completionPanel.hidden = true;
         failurePanel.hidden = true;
         gameHud.hidden = true;
         jawReadout.hidden = true;
@@ -698,25 +775,17 @@
       function createPart(laneIndex, now) {
         game.partCount += 1;
         game.partSequence += 1;
-        const variety = Math.min(1, (game.partCount - 1) / 24);
-        const minimumWidth = 24 - variety * 8;
-        const maximumWidth = 38 + variety * 34;
-        const nominalWidth = minimumWidth + Math.random() * (maximumWidth - minimumWidth);
-        const tolerance = .2 + Math.random() * (.35 + variety * .65);
-        const actualOffset = Math.random() < .72
-          ? (Math.random() * 2 - 1) * tolerance * .8
-          : (Math.random() < .5 ? -1 : 1) * (tolerance + .05 + Math.random() * (.5 + variety * 1.4));
-        const roundWidth = (value) => Math.round(value * 10) / 10;
         const kind = PART_TYPES[(game.partSequence - 1) % PART_TYPES.length];
+        const specification = LEVEL_ONE_PARTS[(game.partSequence - 1) % LEVEL_ONE_PARTS.length];
         return {
           id: game.partSequence,
           name: kind.name,
           shape: kind.shape,
           color: kind.color,
-          width: roundWidth(Math.max(16, Math.min(80, nominalWidth + actualOffset))),
-          targetMin: roundWidth(nominalWidth - tolerance),
-          targetMax: roundWidth(nominalWidth + tolerance),
-          rotation: (Math.random() - .5) * .35,
+          width: specification.width,
+          targetMin: specification.targetMin,
+          targetMax: specification.targetMax,
+          rotation: 0,
           progress: 0,
           state: "queued",
           launchAt: now + laneIndex * 1300,
@@ -728,6 +797,7 @@
       function startPartGenerator(now) {
         game.partCount = 0;
         game.partSequence = 0;
+        game.levelSorted = 0;
         game.activePartId = null;
         game.sortFeedback = null;
         game.sortMistakes = 0;
@@ -738,8 +808,8 @@
         game.acceptedParts = 0;
         game.rejectedParts = 0;
         game.lanes.forEach((lane, index) => {
-          lane.part = createPart(index, now);
-          lane.nextSpawnAt = now + 9000 + index * 1400;
+          lane.part = index < LEVEL_ONE.laneCount ? createPart(index, now) : null;
+          lane.nextSpawnAt = Infinity;
         });
       }
 
@@ -793,6 +863,7 @@
 
       function submitSort(choice) {
         if (game.phase !== "playing") return;
+        if (!isStationAimed()) return;
         if (performance.now() >= game.timerDeadline) {
           failLevel();
           return;
@@ -805,30 +876,27 @@
         const difference = reading - part.width;
         const exactMatch = Math.abs(difference) <= .050001;
         const withinTolerance = reading >= part.targetMin && reading <= part.targetMax;
-        const correctDecision = choice === (withinTolerance ? "accept" : "reject");
-        const grade = !correctDecision
-          ? "mistake"
-          : exactMatch
-            ? "perfect"
-            : withinTolerance
-              ? "clean"
-              : "mistake";
+        const partWithinTolerance = part.width >= part.targetMin && part.width <= part.targetMax;
+        const correctDecision = choice === (partWithinTolerance ? "accept" : "reject")
+          && withinTolerance === partWithinTolerance;
+        const grade = !correctDecision ? "mistake" : exactMatch ? "perfect" : "clean";
         const signedDifference = `${difference >= 0 ? "+" : ""}${difference.toFixed(1)} mm`;
         let message;
         if (grade === "perfect") {
           message = `PERFECT ${choice.toUpperCase()}: exact width match at ${reading.toFixed(1)} mm; Δ ${signedDifference}.`;
-        } else if (grade === "clean") {
+        } else if (grade === "clean" && choice === "accept") {
           message = `CLEAN ACCEPT: ${reading.toFixed(1)} mm is within ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm; Δ ${signedDifference}.`;
+        } else if (grade === "clean") {
+          message = `CLEAN REJECT: ${reading.toFixed(1)} mm is outside ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm; Δ ${signedDifference}.`;
         } else if (!correctDecision) {
-          const expectedChoice = withinTolerance ? "ACCEPT" : "REJECT";
-          const rangePosition = withinTolerance ? "inside" : "outside";
-          message = `MISTAKE: choose ${expectedChoice}; ${reading.toFixed(1)} mm is ${rangePosition} ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm; Δ ${signedDifference}.`;
-        } else {
-          message = `MISTAKE: ${reading.toFixed(1)} mm is outside ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm; part is ${part.width.toFixed(1)} mm (Δ ${signedDifference}).`;
+          const expectedChoice = partWithinTolerance ? "ACCEPT" : "REJECT";
+          const rangePosition = partWithinTolerance ? "inside" : "outside";
+          message = `MISTAKE: the part measures ${part.width.toFixed(1)} mm, ${rangePosition} ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm. Set the jaws to classify it correctly and choose ${expectedChoice}; Δ ${signedDifference}.`;
         }
 
         if (choice === "accept") game.acceptedParts += 1;
         else game.rejectedParts += 1;
+        if (correctDecision) game.levelSorted += 1;
         let pointsAwarded = 0;
         let comboMultiplier = 1;
         if (grade === "perfect" || grade === "clean") {
@@ -857,10 +925,45 @@
         part.departingAt = performance.now();
         game.activePartId = null;
         playSortFeedback(grade !== "mistake");
+        if (game.levelSorted >= LEVEL_ONE.quota) completeLevel();
+      }
+
+      function isStationAimed() {
+        return Math.abs(bearingDifference(
+          game.heading,
+          targetBearing("station", 0)
+        )) <= 5;
+      }
+
+      function updateLessonGuide(active) {
+        const stationAimed = isStationAimed();
+        let instruction;
+        if (!stationAimed) {
+          instruction = "STEP 1 · Aim the azimuth needle at Station A. Click the station or use the arrow keys; sorting unlocks when the bearing lines up.";
+        } else if (!active) {
+          instruction = "STEP 2 · Follow the single inbound lane. Match the jaws to the part width with A/D (0.1 mm), Shift+A/D (1 mm), or drag a jaw.";
+        } else {
+          const { part } = active;
+          const partWithinTolerance = part.width >= part.targetMin && part.width <= part.targetMax;
+          const reading = (game.targetJawRight - game.targetJawLeft) / JAW_UNIT;
+          const readingWithinTolerance = reading >= part.targetMin && reading <= part.targetMax;
+          if (partWithinTolerance && readingWithinTolerance) {
+            instruction = `STEP 3 · ${part.width.toFixed(1)} mm is within ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm. Press ACCEPT; an exact match is PERFECT.`;
+          } else if (partWithinTolerance) {
+            instruction = `STEP 3 · Set the jaws to ${part.width.toFixed(1)} mm so the reading enters ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm, then ACCEPT.`;
+          } else if (!readingWithinTolerance) {
+            instruction = `STEP 3 · ${part.width.toFixed(1)} mm is outside ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm. Match the width and press REJECT.`;
+          } else {
+            instruction = `STEP 3 · This ${part.width.toFixed(1)} mm part is outside tolerance. Set the jaws to its width, then REJECT it.`;
+          }
+        }
+        setTextContent(lessonInstruction, instruction);
+        setTextContent(levelProgress, `${game.levelSorted} / ${LEVEL_ONE.quota}`);
       }
 
       function syncSortingControls(time) {
         const active = game.phase === "playing" ? getActivePart() : null;
+        const stationAimed = isStationAimed();
         const feedback = game.sortFeedback && time < game.sortFeedback.expiresAt
           ? game.sortFeedback
           : null;
@@ -876,12 +979,16 @@
         } else if (active) {
           const station = game.stations[active.lane.stationIndex];
           setTextContent(sortActivePart, `#${String(active.part.id).padStart(4, "0")} · STATION ${station.label}`);
-          setTextContent(sortStatus,
-            `Set jaws to ${active.part.width.toFixed(1)} mm. ACCEPT inside ${active.part.targetMin.toFixed(1)}–${active.part.targetMax.toFixed(1)} mm; otherwise REJECT.`);
+          const partWithinTolerance = active.part.width >= active.part.targetMin
+            && active.part.width <= active.part.targetMax;
+          setTextContent(sortStatus, stationAimed
+            ? `Part ${active.part.width.toFixed(1)} mm · ${active.part.targetMin.toFixed(1)}–${active.part.targetMax.toFixed(1)} mm. ${partWithinTolerance ? "ACCEPT" : "REJECT"} when measured.`
+            : "Aim the needle at Station A to unlock sorting.");
         } else {
           setTextContent(sortActivePart, "WAITING FOR PART");
-          setTextContent(sortStatus, "Parts are moving to their stations. Sorting unlocks on arrival.");
+          setTextContent(sortStatus, "One predictable part is traveling to Station A.");
         }
+        updateLessonGuide(active);
         setTextContent(currentScore, String(game.score));
         const multiplier = game.combo ? Math.min(3, 1 + (game.combo - 1) * .25) : 1;
         setTextContent(currentCombo, `COMBO ${game.combo} · ×${multiplier.toFixed(2)}`);
@@ -890,8 +997,8 @@
         setTextContent(acceptedParts, String(game.acceptedParts));
         setTextContent(rejectedParts, String(game.rejectedParts));
         setTextContent(sortMistakes, String(game.sortMistakes));
-        acceptButton.disabled = !active;
-        rejectButton.disabled = !active;
+        acceptButton.disabled = !active || !stationAimed;
+        rejectButton.disabled = !active || !stationAimed;
       }
 
       function awardTimeBonus(grade, comboMultiplier) {
@@ -915,7 +1022,9 @@
       function syncTimerDisplay(time) {
         const remaining = game.phase === "playing"
           ? Math.max(0, game.timerDeadline - time)
-          : game.phase === "failed" ? 0 : LEVEL_TIME_MS;
+          : game.phase === "complete"
+            ? Math.max(0, game.timerDeadline - time)
+            : game.phase === "failed" ? 0 : LEVEL_ONE.timeMs;
         const totalSeconds = Math.ceil(remaining / 1000);
         const display = `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
         setTextContent(timerValue, display);
@@ -932,14 +1041,34 @@
         menu.hidden = false;
         titlePanel.hidden = true;
         instructionsPanel.hidden = true;
+        completionPanel.hidden = true;
         failurePanel.hidden = false;
         gameHud.hidden = true;
         jawReadout.hidden = true;
         setTextContent(finalScore,
-          `FINAL SCORE ${game.score} · BEST COMBO ${game.highestCombo} · PERFECT PASSES ${game.perfectPasses}`);
+          `${game.levelSorted} / ${LEVEL_ONE.quota} SORTED · SCORE ${game.score} · BEST COMBO ${game.highestCombo}`);
         acceptButton.disabled = true;
         rejectButton.disabled = true;
         retryButton.focus();
+      }
+
+      function completeLevel() {
+        if (game.phase !== "playing") return;
+        game.phase = "complete";
+        game.activePartId = null;
+        game.dragMode = null;
+        menu.hidden = false;
+        titlePanel.hidden = true;
+        instructionsPanel.hidden = true;
+        failurePanel.hidden = true;
+        completionPanel.hidden = false;
+        gameHud.hidden = true;
+        jawReadout.hidden = true;
+        setTextContent(completionSummary,
+          `${game.levelSorted} CORRECT SORTS · SCORE ${game.score} · BEST COMBO ${game.highestCombo}`);
+        acceptButton.disabled = true;
+        rejectButton.disabled = true;
+        replayButton.focus();
       }
 
       function setTextContent(element, value) {
@@ -950,16 +1079,18 @@
         const now = performance.now();
         game.phase = "playing";
         menu.hidden = true;
+        completionPanel.hidden = true;
         failurePanel.hidden = true;
         gameHud.hidden = false;
         jawReadout.hidden = false;
-        game.timerDeadline = now + LEVEL_TIME_MS;
+        game.timerDeadline = now + LEVEL_ONE.timeMs;
         game.timerBonusUntil = 0;
         game.timerBoostUntil = 0;
         game.timerBonusSeconds = 0;
         timerRow.classList.remove("urgent", "boost");
-        setTextContent(timerValue, "01:30");
+        setTextContent(timerValue, "03:00");
         setTextContent(timerBonus, "");
+        game.stations[0].reading = formatBearing(targetBearing("station", 0));
         startPartGenerator(now);
         canvas.focus();
       }
@@ -983,7 +1114,7 @@
         game.lastAnnouncement = -Infinity;
         document.querySelector("#measurement-announcement").textContent = "";
         document.querySelector("#part-announcement").textContent = "";
-        game.stations[0].reading = "042°";
+        game.stations[0].reading = formatBearing(targetBearing("station", 0));
         game.stations[0].state = "set";
         game.stations[1].reading = "318°";
         game.stations[1].state = "waiting";
@@ -991,6 +1122,7 @@
         game.stations[2].state = "waiting";
         game.partCount = 0;
         game.partSequence = 0;
+        game.levelSorted = 0;
         game.activePartId = null;
         game.sortFeedback = null;
         game.sortMistakes = 0;
@@ -1004,6 +1136,7 @@
         game.timerBonusUntil = 0;
         game.timerBoostUntil = 0;
         game.timerBonusSeconds = 0;
+        setTextContent(completionSummary, "");
         game.lanes.forEach((lane) => {
           lane.part = null;
           lane.nextSpawnAt = 0;
@@ -1073,10 +1206,10 @@
 
       function drawHeader() {
         text("COMPASS  /  CALIPER", 66, 64, 14, palette.ink, "left", 3);
-        text("HYDROGRAPHIC SURVEY  ·  SECTOR 07", WIDTH - 66, 64, 11, palette.muted, "right", 1.8);
+        text("FIRST SURVEY  ·  CALM WATERS", WIDTH - 66, 64, 11, palette.muted, "right", 1.8);
         line(66, 88, WIDTH - 66, 88, "rgba(216, 182, 110, .45)");
-        text("AZIMUTH TRIANGULATION", 66, 113, 10, palette.gold, "left", 2.2);
-        text("CHART DATUM  04  /  NORTH", WIDTH - 66, 113, 10, palette.muted, "right", 1.5);
+        text("LEVEL 01  /  STATION A", 66, 113, 10, palette.gold, "left", 2.2);
+        text("FIVE CORRECT SORTS", WIDTH - 66, 113, 10, palette.muted, "right", 1.5);
       }
 
       function drawCompassRose(x, y, radius, time) {
@@ -1180,7 +1313,7 @@
       }
 
       function drawPartRoutes() {
-        PART_ROUTES.forEach((route) => {
+        PART_ROUTES.slice(0, LEVEL_ONE.laneCount).forEach((route) => {
           context.save();
           context.beginPath();
           context.moveTo(route.start.x, route.start.y);
@@ -1213,7 +1346,7 @@
       function updatePartFlow(time, delta) {
         if (game.phase !== "playing") return;
         if (game.sortFeedback && time >= game.sortFeedback.expiresAt) game.sortFeedback = null;
-        game.lanes.forEach((lane, index) => {
+        game.lanes.slice(0, LEVEL_ONE.laneCount).forEach((lane, index) => {
           const part = lane.part;
           if (!part) {
             if (time >= lane.nextSpawnAt) {
@@ -1230,14 +1363,14 @@
             announcePart(part, index);
           }
           if (part.state === "traveling") {
-            part.progress = Math.min(1, part.progress + delta / 7200);
+            part.progress = Math.min(1, part.progress + delta / LEVEL_ONE.travelDurationMs);
             if (part.progress >= 1) {
               part.state = "docked";
               part.dockedAt = time;
             }
           } else if (part.state === "departing" && time - part.departingAt >= 900) {
             lane.part = null;
-            lane.nextSpawnAt = time + 650;
+            lane.nextSpawnAt = time + LEVEL_ONE.respawnDelayMs;
           }
         });
         if (!game.activePartId && !game.sortFeedback) {
@@ -1343,7 +1476,7 @@
       }
 
       function drawParts() {
-        game.lanes.forEach((lane, index) => {
+        game.lanes.slice(0, LEVEL_ONE.laneCount).forEach((lane, index) => {
           const part = lane.part;
           if (!part) return;
           const route = PART_ROUTES[index];
@@ -1474,9 +1607,9 @@
       function drawLanes() {
         const y = 603;
         line(66, 550, WIDTH - 66, 550, "rgba(216, 182, 110, .36)");
-        text("PARTS IN TRANSIT", 66, 573, 9, palette.gold, "left", 2);
-        text(`SIZE VARIETY ${Math.min(100, Math.round(game.partCount / 24 * 100))}%`, WIDTH - 66, 573, 8, palette.muted, "right", 1);
-        game.lanes.forEach((lane, index) => {
+        text("SINGLE INBOUND LANE", 66, 573, 9, palette.gold, "left", 2);
+        text(`${game.levelSorted} / ${LEVEL_ONE.quota} SORTED`, WIDTH - 66, 573, 8, palette.muted, "right", 1);
+        game.lanes.slice(0, LEVEL_ONE.laneCount).forEach((lane, index) => {
           const x = lane.x;
           const selected = game.selectedTarget?.type === "lane" && game.selectedTarget.index === index;
           const part = lane.part;
@@ -1553,10 +1686,8 @@
         drawBackground(time);
         drawHeader();
         drawPartRoutes();
-        drawBearing(game.stations[0], RIG, "042°", true);
-        drawBearing(game.stations[1], RIG, "318°");
-        drawBearing(game.stations[2], RIG, "— — —");
-        game.stations.forEach(drawStation);
+        drawBearing(game.stations[0], RIG, formatBearing(targetBearing("station", 0)), true);
+        drawStation(game.stations[0], 0);
         drawParts();
         drawCaliper(time);
         drawLanes();
@@ -1600,8 +1731,8 @@
           else return;
         }
         const targets = [
-          ...game.stations.map((station, index) => ({ type: "station", index })),
-          ...game.lanes.map((lane, index) => ({ type: "lane", index }))
+          ...game.stations.slice(0, LEVEL_ONE.stationCount).map((station, index) => ({ type: "station", index })),
+          ...game.lanes.slice(0, LEVEL_ONE.laneCount).map((lane, index) => ({ type: "lane", index }))
         ];
         let closest = null;
         let closestDistance = Infinity;
@@ -1674,14 +1805,16 @@
       canvas.addEventListener("pointerdown", (event) => {
         if (game.phase !== "playing") return;
         const point = canvasPoint(event);
-        const stationIndex = game.stations.findIndex((station) => Math.hypot(point.x - station.x, point.y - station.y) <= 58);
+        const stationIndex = game.stations.slice(0, LEVEL_ONE.stationCount)
+          .findIndex((station) => Math.hypot(point.x - station.x, point.y - station.y) <= 58);
         if (stationIndex >= 0) {
           selectTarget("station", stationIndex);
           canvas.focus();
           event.preventDefault();
           return;
         }
-        const laneIndex = game.lanes.findIndex((lane) => point.x >= lane.x - 112 && point.x <= lane.x + 112 && point.y >= 578 && point.y <= 649);
+        const laneIndex = game.lanes.slice(0, LEVEL_ONE.laneCount)
+          .findIndex((lane) => point.x >= lane.x - 112 && point.x <= lane.x + 112 && point.y >= 578 && point.y <= 649);
         if (laneIndex >= 0) {
           selectTarget("lane", laneIndex);
           canvas.focus();
@@ -1766,9 +1899,12 @@
         titlePanel.hidden = false;
         document.querySelector("#instructions-button").focus();
       });
-      document.querySelector("#restart-button").addEventListener("click", restartGame);
       document.querySelector("#game-restart-button").addEventListener("click", restartGame);
       retryButton.addEventListener("click", () => {
+        restartGame();
+        startGame();
+      });
+      replayButton.addEventListener("click", () => {
         restartGame();
         startGame();
       });
