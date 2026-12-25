@@ -429,6 +429,17 @@
       color: #78c4b2;
     }
 
+    .challenge-readout {
+      margin-top: 4px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(216, 182, 110, .26);
+      color: #f0d58e;
+      font-size: 7px;
+      line-height: 1.5;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
     .sort-counts {
       display: grid;
       gap: 3px;
@@ -575,6 +586,7 @@
             <li>Adjust the vernier jaws until the opening matches the part width. Press A/D for 0.1 mm steps, hold Shift for 1 mm steps, or drag a jaw.</li>
             <li>ACCEPT a part whose measured width is inside its target range. REJECT a part whose width is outside it. Exact measurements earn PERFECT; other correct sorts earn CLEAN.</li>
             <li>Complete five correct sorts. The calm-water survey gives you three minutes, and correct sorts add bonus time based on your combo.</li>
+            <li>Level 2 requires one unbroken combo chain across all three stations. Perfect streaks earn escalating points, and every sixth part grants a 12-second precision bonus for an exact match.</li>
           </ol>
           <div class="menu-buttons">
             <button id="back-button" class="menu-button primary" type="button">Back to Menu</button>
@@ -625,6 +637,7 @@
             <span id="current-combo">COMBO 0 · ×1.00</span>
             <span id="highest-combo">BEST 0</span>
           </div>
+          <div id="challenge-readout" class="challenge-readout" role="status" aria-label="Level 2 required challenge: complete an unbroken combo chain across all three stations" aria-live="polite" aria-atomic="true" hidden></div>
           <div class="sort-counts" aria-label="Sorting totals">
             <div><span>Perfect passes</span><strong id="perfect-passes">0</strong></div>
             <div><span>Accepted</span><strong id="accepted-parts">0</strong></div>
@@ -653,7 +666,7 @@
     When a part reaches the station, match the vernier opening to its width. An exact measurement is perfect; a correct in-range accept or out-of-range reject is clean; a measurement or sorting decision that misclassifies the part is a mistake.
     Correct consecutive sorts increase the combo multiplier, perfect passes earn bonus points, and mistakes reset the combo. The HUD shows score, highest combo, perfect passes, accepts, and rejects.
     Level 1 takes place in calm waters with one station and one inbound lane. Complete five correct sorts within three minutes; correct sorts extend the timer. Continuing unlocks Level 2 with three active stations and lanes, each with a distinct width family.
-    Lane destinations rotate every three incoming parts, so check the announced station and re-aim before sorting. The first wrong-node attempt on a part costs five seconds and resets the combo. Declination storms warn before crossing routes; drag the caliper hub to move the rig around active storm zones.
+    Lane destinations rotate every three incoming parts, so check the announced station and re-aim before sorting. Level 2 requires one unbroken sequence of correct sorts across all three stations. Consecutive perfect measurements earn escalating points; every sixth part is a high-value precision part worth a larger timer extension on a perfect match. The first wrong-node attempt on a part costs five seconds and resets the combo. Declination storms warn before crossing routes; drag the caliper hub to move the rig around active storm zones.
   </p>
   <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
   <p id="part-announcement" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
@@ -698,6 +711,10 @@
         combo: 0,
         highestCombo: 0,
         perfectPasses: 0,
+        perfectStreak: 0,
+        bestPerfectStreak: 0,
+        multiNodeStations: [],
+        multiNodeChains: 0,
         acceptedParts: 0,
         rejectedParts: 0,
         timerDeadline: 0,
@@ -816,6 +833,7 @@
       const currentCombo = document.querySelector("#current-combo");
       const highestCombo = document.querySelector("#highest-combo");
       const perfectPasses = document.querySelector("#perfect-passes");
+      const challengeReadout = document.querySelector("#challenge-readout");
       const acceptedParts = document.querySelector("#accepted-parts");
       const rejectedParts = document.querySelector("#rejected-parts");
       const sortMistakes = document.querySelector("#sort-mistakes");
@@ -840,6 +858,7 @@
       function createPart(laneIndex, now) {
         game.partCount += 1;
         game.partSequence += 1;
+        const highValue = game.level === 2 && game.partSequence % 6 === 0;
         if (game.level === 2) {
           const routeShift = Math.floor((game.partCount - 1) / LEVEL_TWO.laneCount) % LEVEL_TWO.stationCount;
           game.lanes[laneIndex].stationIndex =
@@ -877,7 +896,8 @@
           id: game.partSequence,
           name: kind.name,
           shape: kind.shape,
-          color: kind.color,
+          color: highValue ? "#f0d58e" : kind.color,
+          highValue,
           width: specification.width,
           targetMin: specification.targetMin,
           targetMax: specification.targetMax,
@@ -902,6 +922,10 @@
         game.levelAttempts = 0;
         game.activePartId = null;
         game.sortFeedback = null;
+        game.perfectStreak = 0;
+        game.bestPerfectStreak = 0;
+        game.multiNodeStations = [];
+        game.multiNodeChains = 0;
         if (resetRun) {
           game.sortMistakes = 0;
           game.score = 0;
@@ -920,7 +944,7 @@
       function announcePart(part, laneIndex) {
         const station = game.stations[game.lanes[laneIndex].stationIndex];
         document.querySelector("#part-announcement").textContent =
-          `Part ${String(part.id).padStart(4, "0")}, ${part.name}, inbound lane ${laneIndex + 1}, traveling to station ${station.label}. Width ${part.width.toFixed(1)} millimeters. Target range ${part.targetMin.toFixed(1)} to ${part.targetMax.toFixed(1)} millimeters.`;
+          `Part ${String(part.id).padStart(4, "0")}, ${part.name}${part.highValue ? ", HIGH-VALUE PRECISION PART" : ""}, inbound lane ${laneIndex + 1}, traveling to station ${station.label}. Width ${part.width.toFixed(1)} millimeters. Target range ${part.targetMin.toFixed(1)} to ${part.targetMax.toFixed(1)} millimeters.${part.highValue ? " An exact measurement earns bonus points and 12 extra seconds." : ""}`;
       }
 
       function getActivePart() {
@@ -973,6 +997,8 @@
         game.levelAttempts += 1;
         game.sortMistakes += 1;
         game.combo = 0;
+        game.perfectStreak = 0;
+        game.multiNodeStations = [];
         game.timerDeadline = Math.max(time, game.timerDeadline - 5000);
         game.sortFeedback = {
           id: part.id,
@@ -1029,18 +1055,58 @@
         if (correctDecision) game.levelSorted += 1;
         let pointsAwarded = 0;
         let comboMultiplier = 1;
+        let perfectStreakBonus = 0;
+        let precisionBonus = 0;
+        let nodeChainBonus = 0;
+        let nodeChainCompleted = false;
+        let extraTimerSeconds = 0;
         if (grade === "perfect" || grade === "clean") {
           game.combo += 1;
           game.highestCombo = Math.max(game.highestCombo, game.combo);
           comboMultiplier = Math.min(3, 1 + (game.combo - 1) * .25);
-          pointsAwarded = Math.round((grade === "perfect" ? 150 : 100) * comboMultiplier);
+          if (game.level === 2) {
+            game.perfectStreak = grade === "perfect" ? game.perfectStreak + 1 : 0;
+            game.bestPerfectStreak = Math.max(game.bestPerfectStreak, game.perfectStreak);
+            perfectStreakBonus = Math.min(Math.max(0, game.perfectStreak - 1), 4) * 50;
+            if (!game.multiNodeStations.includes(part.stationIndex)) {
+              game.multiNodeStations.push(part.stationIndex);
+              if (game.multiNodeStations.length === LEVEL_TWO.stationCount) {
+                game.multiNodeChains += 1;
+                game.multiNodeStations = [];
+                nodeChainCompleted = true;
+                nodeChainBonus = 250;
+                extraTimerSeconds += 8;
+              }
+            }
+            if (part.highValue && grade === "perfect") {
+              precisionBonus = 200;
+              extraTimerSeconds += 12;
+            }
+          }
+          pointsAwarded = Math.round(
+            ((grade === "perfect" ? 150 : 100) + perfectStreakBonus + precisionBonus + nodeChainBonus)
+            * comboMultiplier
+          );
           game.score += pointsAwarded;
           if (grade === "perfect" && choice === "accept") game.perfectPasses += 1;
-          const bonusSeconds = awardTimeBonus(grade, comboMultiplier);
+          const bonusSeconds = awardTimeBonus(grade, comboMultiplier, extraTimerSeconds);
           message += ` +${pointsAwarded} pts · ×${comboMultiplier.toFixed(2)} combo · +${bonusSeconds.toFixed(1)}s.`;
+          if (perfectStreakBonus) {
+            message += ` PERFECT STREAK ${game.perfectStreak} · +${Math.round(perfectStreakBonus * comboMultiplier)} bonus.`;
+          }
+          if (part.highValue) {
+            message += grade === "perfect"
+              ? ` PRECISION PART · +${Math.round(precisionBonus * comboMultiplier)} pts and +12s.`
+              : " PRECISION PART · exact match earns +200 pts and +12s.";
+          }
+          if (nodeChainCompleted) {
+            message += ` THREE-NODE CHAIN · +${Math.round(nodeChainBonus * comboMultiplier)} pts and +8s.`;
+          }
         } else {
           game.sortMistakes += 1;
           game.combo = 0;
+          game.perfectStreak = 0;
+          game.multiNodeStations = [];
           message += " Combo reset · +0 pts.";
         }
         game.sortFeedback = {
@@ -1055,7 +1121,8 @@
         part.departingAt = performance.now();
         game.activePartId = null;
         playSortFeedback(grade !== "mistake");
-        if (game.levelSorted >= currentLevel().quota) completeLevel();
+        if (game.levelSorted >= currentLevel().quota
+          && (game.level !== 2 || game.multiNodeChains >= 1)) completeLevel();
       }
 
       function getStormStates(time) {
@@ -1190,7 +1257,8 @@
             `STORM BLOCKS ${station.label} · DRAG HUB CLEAR.`);
         } else if (active) {
           const station = game.stations[active.lane.stationIndex];
-          setTextContent(sortActivePart, `#${String(active.part.id).padStart(4, "0")} · STATION ${station.label}`);
+          setTextContent(sortActivePart,
+            `#${String(active.part.id).padStart(4, "0")} · STATION ${station.label}${active.part.highValue ? " · PRECISION PART" : ""}`);
           const reading = (game.targetJawRight - game.targetJawLeft) / JAW_UNIT;
           const readingWithinTolerance = reading >= active.part.targetMin && reading <= active.part.targetMax;
           const partWithinTolerance = active.part.width >= active.part.targetMin
@@ -1227,6 +1295,11 @@
         setTextContent(currentCombo, `COMBO ${game.combo} · ×${multiplier.toFixed(2)}`);
         setTextContent(highestCombo, `BEST ${game.highestCombo}`);
         setTextContent(perfectPasses, String(game.perfectPasses));
+        challengeReadout.hidden = game.level !== 2;
+        if (game.level === 2) {
+          setTextContent(challengeReadout,
+            `UNBROKEN CHAIN ${Math.min(game.multiNodeChains, 1)}/1 · VISIT NODES ${game.multiNodeStations.length}/3 · PERFECT RUN ${game.perfectStreak} (BEST ${game.bestPerfectStreak})`);
+        }
         setTextContent(acceptedParts, String(game.acceptedParts));
         setTextContent(rejectedParts, String(game.rejectedParts));
         setTextContent(sortMistakes, String(game.sortMistakes));
@@ -1235,8 +1308,8 @@
         rejectButton.disabled = !active || stormBlocked || positionPenaltyActive;
       }
 
-      function awardTimeBonus(grade, comboMultiplier) {
-        const seconds = (grade === "perfect" ? 5 : 3) * comboMultiplier;
+      function awardTimeBonus(grade, comboMultiplier, extraSeconds = 0) {
+        const seconds = (grade === "perfect" ? 5 : 3) * comboMultiplier + extraSeconds;
         const now = performance.now();
         game.timerDeadline += seconds * 1000;
         game.timerBonusSeconds = seconds;
@@ -1284,8 +1357,11 @@
         failurePanel.hidden = false;
         gameHud.hidden = true;
         jawReadout.hidden = true;
+        const unfinishedObjectives = [];
+        if (game.levelSorted < level.quota) unfinishedObjectives.push(`${level.quota}-sort quota`);
+        if (game.level === 2 && game.multiNodeChains < 1) unfinishedObjectives.push("required three-node chain");
         setTextContent(failureDescription,
-          `The timer expired before the ${level.quota}-sort quota was complete.`);
+          `The timer expired before completing the ${unfinishedObjectives.join(" and ")}.`);
         setTextContent(finalScore,
           `${game.levelSorted} / ${level.quota} SORTED · SCORE ${game.score} · ACCURACY ${levelAccuracy()}%`);
         acceptButton.disabled = true;
@@ -1310,9 +1386,13 @@
           ? "Hydrographic Survey · Station A"
           : "Hydrographic Survey · Open Chart";
         completionTitle.textContent = `Level ${game.level} Complete`;
-        completionDescription.textContent = `You completed the ${level.quota}-sort quota with ${levelAccuracy()}% accuracy.`;
+        completionDescription.textContent = game.level === 2
+          ? `You completed the ${level.quota}-sort quota and required three-node combo chain with ${levelAccuracy()}% accuracy.`
+          : `You completed the ${level.quota}-sort quota with ${levelAccuracy()}% accuracy.`;
         setTextContent(completionSummary,
-          `SCORE ${game.score} · ACCURACY ${levelAccuracy()}% · COMBO RECORD ${game.highestCombo}`);
+          game.level === 2
+            ? `SCORE ${game.score} · ACCURACY ${levelAccuracy()}% · COMBO RECORD ${game.highestCombo} · 3-NODE CHAINS ${game.multiNodeChains} · BEST PERFECT RUN ${game.bestPerfectStreak}`
+            : `SCORE ${game.score} · ACCURACY ${levelAccuracy()}% · COMBO RECORD ${game.highestCombo}`);
         continueButton.hidden = game.level !== 1;
         replayButton.textContent = game.level === 1 ? "Replay Level 1" : "Replay from Level 1";
         acceptButton.disabled = true;
@@ -1348,7 +1428,7 @@
         setTextContent(timerBonus, "");
         setTextContent(sceneDescription, game.level === 1
           ? "A calm chart sector with Station A and one predictable inbound lane for a five-sort tutorial."
-          : "An open chart with three measurement stations and three active inbound lanes. Destinations rotate every three incoming parts, arrivals accelerate, and declination storms warn before blocking routes. Wrong-node sort attempts cost time and reset the combo.");
+          : "An open chart with three measurement stations and three active inbound lanes. Complete the quota and one unbroken chain across all stations. Destinations rotate every three incoming parts; every sixth part is a high-value precision part. Storms warn before blocking routes, and wrong-node attempts cost time and reset the combo.");
         game.stations.forEach((station, index) => {
           station.state = index < level.stationCount ? "set" : "waiting";
           station.reading = index < level.stationCount
@@ -1409,6 +1489,10 @@
         game.combo = 0;
         game.highestCombo = 0;
         game.perfectPasses = 0;
+        game.perfectStreak = 0;
+        game.bestPerfectStreak = 0;
+        game.multiNodeStations = [];
+        game.multiNodeChains = 0;
         game.acceptedParts = 0;
         game.rejectedParts = 0;
         game.timerDeadline = 0;
@@ -1550,7 +1634,7 @@
 
       function drawHeader(time) {
         const levelName = game.level === 1 ? "FIRST SURVEY  ·  CALM WATERS" : "SECOND SURVEY  ·  OPEN CHART";
-        const objective = game.level === 1 ? "STATION A" : "THREE STATIONS";
+        const objective = game.level === 1 ? "STATION A" : "THREE STATIONS · 3-NODE CHAIN";
         text("COMPASS  /  CALIPER", 66, 64, 14, palette.ink, "left", 3);
         text(levelName, WIDTH - 66, 64, 11, palette.muted, "right", 1.8);
         line(66, 88, WIDTH - 66, 88, "rgba(216, 182, 110, .45)");
@@ -1886,6 +1970,15 @@
           const feedback = game.sortFeedback?.id === part.id && game.elapsed < game.sortFeedback.expiresAt;
           context.save();
           context.globalAlpha = alpha;
+          if (part.highValue) {
+            context.beginPath();
+            context.arc(point.x, point.y, 29, 0, Math.PI * 2);
+            context.setLineDash([2, 4]);
+            context.strokeStyle = "#f0d58e";
+            context.lineWidth = 1.5;
+            context.stroke();
+            context.setLineDash([]);
+          }
           if (feedback) {
             context.beginPath();
             context.arc(point.x, point.y, 26, 0, Math.PI * 2);
