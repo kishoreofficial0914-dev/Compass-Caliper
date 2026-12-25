@@ -270,6 +270,53 @@
 
     .sort-heading { color: #d8b66e; }
 
+    .timer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 6px 0;
+      padding: 5px 0;
+      border-top: 1px solid rgba(216, 182, 110, .26);
+      border-bottom: 1px solid rgba(216, 182, 110, .26);
+    }
+
+    .timer-label {
+      display: block;
+      color: #90a99f;
+      font-size: 6px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .timer-value {
+      color: #f0d58e;
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .08em;
+    }
+
+    .timer-bonus {
+      color: #78c4b2;
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: .08em;
+    }
+
+    .timer-row.boost { animation: timer-boost .65s ease-out; }
+    .timer-row.boost .timer-value { color: #78c4b2; }
+    .timer-row.urgent .timer-value {
+      color: #ed8c78;
+      animation: timer-urgent 1s ease-in-out infinite;
+    }
+
+    @keyframes timer-boost {
+      45% { background: rgba(120, 196, 178, .2); transform: scale(1.04); }
+    }
+
+    @keyframes timer-urgent {
+      50% { opacity: .48; }
+    }
+
     .sort-active-part {
       margin: 4px 0;
       color: #e0d4ad;
@@ -405,6 +452,11 @@
 
     .jaw-readout[hidden] { display: none; }
 
+    @media (prefers-reduced-motion: reduce) {
+      .timer-row.boost,
+      .timer-row.urgent .timer-value { animation: none; }
+    }
+
     @keyframes compass-drift {
       to { transform: translate(-50%, -50%) rotate(360deg); }
     }
@@ -460,16 +512,33 @@
             <li>Read the incoming part's target width and its stated tolerance before measuring.</li>
             <li>Each inbound lane sends a uniquely shaped, numbered part toward its matching measurement station. Compare its width with the displayed target range.</li>
             <li>Use the arrow keys to rotate the azimuth needle (left/right: 1°, up/down: 0.1°; hold Shift for 10° or 1° steps). Click a station or inbound lane to aim at it, or drag the needle/compass ring. Match the part's width with A/D or the caliper jaws.</li>
-            <li>When a part reaches its station, set the vernier opening to its displayed width. An exact width match earns PERFECT; an in-range measurement earns CLEAN; an invalid measurement or incorrect ACCEPT/REJECT choice is a MISTAKE. Clean sorts are worth 100 points and perfect sorts 150 before the combo multiplier. It starts at 1× and grows by 0.25× per additional consecutive correct sort, up to 3×; mistakes reset it.</li>
+            <li>Each level starts with 90 seconds. When a part reaches its station, set the vernier opening to its displayed width. An exact width match earns PERFECT; an in-range measurement earns CLEAN; an invalid measurement or incorrect ACCEPT/REJECT choice is a MISTAKE. Clean sorts are worth 100 points and perfect sorts 150 before the combo multiplier. It starts at 1× and grows by 0.25× per additional consecutive correct sort, up to 3×; mistakes reset it.</li>
+            <li>Correct sorts extend the timer: CLEAN adds 3 seconds and PERFECT adds 5 seconds, both multiplied by the current combo. Run out of time and the survey fails.</li>
           </ol>
           <div class="menu-buttons">
             <button id="back-button" class="menu-button primary" type="button">Back to Menu</button>
+          </div>
+        </section>
+        <section id="failure-panel" class="menu-panel instructions-panel" aria-labelledby="failure-title" hidden>
+          <div class="menu-kicker">Survey Log · Time Expired</div>
+          <h2 id="failure-title">Survey Failed</h2>
+          <p class="menu-description">The countdown reached zero before the survey was complete.</p>
+          <p id="final-score" class="menu-meta"></p>
+          <div class="menu-buttons">
+            <button id="retry-button" class="menu-button primary" type="button">Retry Survey</button>
           </div>
         </section>
       </section>
       <div id="game-hud" class="game-hud" aria-label="Part sorting controls" hidden>
         <section class="sort-panel" aria-labelledby="sort-heading">
           <div id="sort-heading" class="sort-heading">Station Sort</div>
+          <div id="timer-row" class="timer-row">
+            <div>
+              <span class="timer-label">Time remaining</span>
+              <strong id="timer-value" class="timer-value">01:30</strong>
+            </div>
+            <output id="timer-bonus" class="timer-bonus" aria-live="polite" aria-atomic="true"></output>
+          </div>
           <div id="sort-active-part" class="sort-active-part">Waiting for a part</div>
           <output id="sort-status" class="sort-status" aria-live="polite" aria-atomic="true">A part will be ready when it reaches a station.</output>
           <div class="score-total"><span>Score</span><strong id="current-score">0</strong></div>
@@ -504,6 +573,7 @@
     Incoming parts display an identification number, actual width, and target tolerance range. Part sizes become more varied as the survey continues.
     When a part reaches a station, match the vernier opening to its width. An exact match is perfect; an in-range measurement is clean; an invalid measurement or incorrect sort choice is a mistake. ACCEPT readings inside the target range and REJECT readings outside it.
     Correct consecutive sorts increase the combo multiplier, perfect passes earn bonus points, and mistakes reset the combo. The HUD shows score, highest combo, perfect passes, accepts, and rejects.
+    The level timer starts at 90 seconds. Clean sorts add 3 seconds and perfect sorts add 5 seconds, multiplied by the current combo. At zero, the level fails.
   </p>
   <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
   <p id="part-announcement" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
@@ -545,6 +615,10 @@
         perfectPasses: 0,
         acceptedParts: 0,
         rejectedParts: 0,
+        timerDeadline: 0,
+        timerBonusUntil: 0,
+        timerBoostUntil: 0,
+        timerBonusSeconds: 0,
         audioContext: null,
         stations: [
           { x: 262, y: 235, label: "A", reading: "042°", state: "set" },
@@ -573,6 +647,7 @@
       const MIN_JAW_GAP = 16 * JAW_UNIT;
       const MAX_JAW_GAP = 80 * JAW_UNIT;
       const JAW_RAIL_LIMIT = 130;
+      const LEVEL_TIME_MS = 90_000;
       const PART_TYPES = [
         { name: "HEX BOLT", shape: "bolt", color: "#d8b66e" },
         { name: "SIGHT WASHER", shape: "washer", color: "#78c4b2" },
@@ -590,8 +665,14 @@
       const menu = document.querySelector("#main-menu");
       const titlePanel = document.querySelector("#title-panel");
       const instructionsPanel = document.querySelector("#instructions-panel");
+      const failurePanel = document.querySelector("#failure-panel");
       const gameHud = document.querySelector("#game-hud");
       const jawReadout = document.querySelector("#jaw-readout");
+      const timerRow = document.querySelector("#timer-row");
+      const timerValue = document.querySelector("#timer-value");
+      const timerBonus = document.querySelector("#timer-bonus");
+      const finalScore = document.querySelector("#final-score");
+      const retryButton = document.querySelector("#retry-button");
       const sortActivePart = document.querySelector("#sort-active-part");
       const sortStatus = document.querySelector("#sort-status");
       const currentScore = document.querySelector("#current-score");
@@ -608,6 +689,7 @@
         menu.hidden = false;
         titlePanel.hidden = false;
         instructionsPanel.hidden = true;
+        failurePanel.hidden = true;
         gameHud.hidden = true;
         jawReadout.hidden = true;
         game.phase = "ready";
@@ -710,8 +792,13 @@
       }
 
       function submitSort(choice) {
+        if (game.phase !== "playing") return;
+        if (performance.now() >= game.timerDeadline) {
+          failLevel();
+          return;
+        }
         const active = getActivePart();
-        if (game.phase !== "playing" || !active) return;
+        if (!active) return;
 
         const { part } = active;
         const reading = Math.round(((game.targetJawRight - game.targetJawLeft) / JAW_UNIT) * 10) / 10;
@@ -751,7 +838,8 @@
           pointsAwarded = Math.round((grade === "perfect" ? 150 : 100) * comboMultiplier);
           game.score += pointsAwarded;
           if (grade === "perfect" && choice === "accept") game.perfectPasses += 1;
-          message += ` +${pointsAwarded} pts · ×${comboMultiplier.toFixed(2)} combo.`;
+          const bonusSeconds = awardTimeBonus(grade, comboMultiplier);
+          message += ` +${pointsAwarded} pts · ×${comboMultiplier.toFixed(2)} combo · +${bonusSeconds.toFixed(1)}s.`;
         } else {
           game.sortMistakes += 1;
           game.combo = 0;
@@ -772,7 +860,7 @@
       }
 
       function syncSortingControls(time) {
-        const active = getActivePart();
+        const active = game.phase === "playing" ? getActivePart() : null;
         const feedback = game.sortFeedback && time < game.sortFeedback.expiresAt
           ? game.sortFeedback
           : null;
@@ -806,16 +894,73 @@
         rejectButton.disabled = !active;
       }
 
+      function awardTimeBonus(grade, comboMultiplier) {
+        const seconds = (grade === "perfect" ? 5 : 3) * comboMultiplier;
+        const now = performance.now();
+        game.timerDeadline += seconds * 1000;
+        game.timerBonusSeconds = seconds;
+        game.timerBonusUntil = now + 1400;
+        game.timerBoostUntil = now + 700;
+        timerRow.classList.remove("boost");
+        void timerRow.offsetWidth;
+        timerRow.classList.add("boost");
+        return seconds;
+      }
+
+      function updateLevelTimer(time) {
+        if (game.phase !== "playing") return;
+        if (time >= game.timerDeadline) failLevel();
+      }
+
+      function syncTimerDisplay(time) {
+        const remaining = game.phase === "playing"
+          ? Math.max(0, game.timerDeadline - time)
+          : game.phase === "failed" ? 0 : LEVEL_TIME_MS;
+        const totalSeconds = Math.ceil(remaining / 1000);
+        const display = `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
+        setTextContent(timerValue, display);
+        setTextContent(timerBonus, time < game.timerBonusUntil ? `+${game.timerBonusSeconds.toFixed(1)}s` : "");
+        timerRow.classList.toggle("urgent", game.phase === "playing" && remaining <= 15_000);
+        timerRow.classList.toggle("boost", game.phase === "playing" && time < game.timerBoostUntil);
+      }
+
+      function failLevel() {
+        if (game.phase !== "playing") return;
+        game.phase = "failed";
+        game.activePartId = null;
+        game.dragMode = null;
+        menu.hidden = false;
+        titlePanel.hidden = true;
+        instructionsPanel.hidden = true;
+        failurePanel.hidden = false;
+        gameHud.hidden = true;
+        jawReadout.hidden = true;
+        setTextContent(finalScore,
+          `FINAL SCORE ${game.score} · BEST COMBO ${game.highestCombo} · PERFECT PASSES ${game.perfectPasses}`);
+        acceptButton.disabled = true;
+        rejectButton.disabled = true;
+        retryButton.focus();
+      }
+
       function setTextContent(element, value) {
         if (element.textContent !== value) element.textContent = value;
       }
 
       function startGame() {
+        const now = performance.now();
         game.phase = "playing";
         menu.hidden = true;
+        failurePanel.hidden = true;
         gameHud.hidden = false;
         jawReadout.hidden = false;
-        startPartGenerator(performance.now());
+        game.timerDeadline = now + LEVEL_TIME_MS;
+        game.timerBonusUntil = 0;
+        game.timerBoostUntil = 0;
+        game.timerBonusSeconds = 0;
+        timerRow.classList.remove("urgent", "boost");
+        setTextContent(timerValue, "01:30");
+        setTextContent(timerBonus, "");
+        startPartGenerator(now);
         canvas.focus();
       }
 
@@ -855,6 +1000,10 @@
         game.perfectPasses = 0;
         game.acceptedParts = 0;
         game.rejectedParts = 0;
+        game.timerDeadline = 0;
+        game.timerBonusUntil = 0;
+        game.timerBoostUntil = 0;
+        game.timerBonusSeconds = 0;
         game.lanes.forEach((lane) => {
           lane.part = null;
           lane.nextSpawnAt = 0;
@@ -1388,7 +1537,9 @@
         const headingDelta = ((game.targetHeading - game.heading + 540) % 360) - 180;
         game.heading = (game.heading + headingDelta * headingEase + 360) % 360;
         updateSelectedTarget();
+        updateLevelTimer(time);
         updatePartFlow(time, delta);
+        syncTimerDisplay(time);
         syncSortingControls(time);
 
         const feedbackActive = time < game.jawFeedbackUntil;
@@ -1617,13 +1768,17 @@
       });
       document.querySelector("#restart-button").addEventListener("click", restartGame);
       document.querySelector("#game-restart-button").addEventListener("click", restartGame);
+      retryButton.addEventListener("click", () => {
+        restartGame();
+        startGame();
+      });
       acceptButton.addEventListener("click", () => {
         submitSort("accept");
-        canvas.focus();
+        if (game.phase === "playing") canvas.focus();
       });
       rejectButton.addEventListener("click", () => {
         submitSort("reject");
-        canvas.focus();
+        if (game.phase === "playing") canvas.focus();
       });
       window.addEventListener("resize", resizeCanvas);
       resizeCanvas();
