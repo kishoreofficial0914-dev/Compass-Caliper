@@ -649,7 +649,7 @@
     Incoming parts display an identification number, measured width, and target tolerance range.
     When a part reaches the station, match the vernier opening to its width. An exact measurement is perfect; a correct in-range accept or out-of-range reject is clean; a measurement or sorting decision that misclassifies the part is a mistake.
     Correct consecutive sorts increase the combo multiplier, perfect passes earn bonus points, and mistakes reset the combo. The HUD shows score, highest combo, perfect passes, accepts, and rejects.
-    Level 1 takes place in calm waters with one station and one inbound lane. Complete five correct sorts within three minutes; correct sorts extend the timer. Continuing unlocks Level 2 with three active stations and lanes.
+    Level 1 takes place in calm waters with one station and one inbound lane. Complete five correct sorts within three minutes; correct sorts extend the timer. Continuing unlocks Level 2 with three active stations and lanes, each with a distinct width family. Follow each lane to its assigned station and reposition the needle before sorting.
   </p>
   <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
   <p id="part-announcement" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
@@ -700,9 +700,9 @@
         timerBonusSeconds: 0,
         audioContext: null,
         stations: [
-          { x: 262, y: 235, label: "A", reading: "042°", state: "set" },
-          { x: 1018, y: 235, label: "B", reading: "318°", state: "waiting" },
-          { x: 640, y: 465, label: "C", reading: "— — —", state: "waiting" }
+          { x: 320, y: 235, label: "A", reading: "042°", state: "set", color: "#78c4b2", widthMin: 18, widthMax: 30 },
+          { x: 960, y: 235, label: "B", reading: "318°", state: "waiting", color: "#d8b66e", widthMin: 58, widthMax: 72 },
+          { x: 640, y: 445, label: "C", reading: "— — —", state: "waiting", color: "#82b8d7", widthMin: 38, widthMax: 50 }
         ],
         lanes: [
           { x: 280, label: "INBOUND 01", stationIndex: 0, part: null, nextSpawnAt: 0 },
@@ -767,7 +767,7 @@
       ];
       const PART_ROUTES = [
         { start: { x: 280, y: 548 }, control: { x: 115, y: 448 }, end: { x: 333, y: 300 } },
-        { start: { x: 640, y: 548 }, control: { x: 640, y: 480 }, end: { x: 640, y: 404 } },
+        { start: { x: 640, y: 548 }, control: { x: 640, y: 480 }, end: { x: 640, y: 420 } },
         { start: { x: 1000, y: 548 }, control: { x: 1165, y: 448 }, end: { x: 947, y: 300 } }
       ];
 
@@ -837,9 +837,11 @@
           specification = LEVEL_ONE_PARTS[Math.min(game.levelSorted, LEVEL_ONE_PARTS.length - 1)];
         } else {
           const variety = Math.min(1, (game.partCount - 1) / 18);
-          const minimumWidth = 30 - variety * 14;
-          const maximumWidth = 50 + variety * 30;
-          const nominalWidth = minimumWidth + Math.random() * (maximumWidth - minimumWidth);
+          const station = game.stations[game.lanes[laneIndex].stationIndex];
+          const profileCenter = (station.widthMin + station.widthMax) / 2;
+          const profileSpan = (station.widthMax - station.widthMin) * (.45 + variety * .55);
+          const nominalMin = profileCenter - profileSpan / 2;
+          const nominalWidth = nominalMin + Math.random() * profileSpan;
           const tolerance = .25 + Math.random() * (.35 + variety * .75);
           const actualOffset = Math.random() < .72
             ? (Math.random() * 2 - 1) * tolerance * .8
@@ -1024,7 +1026,7 @@
         lessonGuide.classList.toggle("reduced", reduced);
         let instruction;
         if (game.level > 1) {
-          instruction = "Use the printed part widths and tolerance bands across all three lanes.";
+          instruction = "Follow each lane to its station's width family; aim the needle at that node before sorting.";
         } else if (game.levelSorted >= 3) {
           instruction = "Assistance reduced. Use the live chart readings to finish the quota.";
         } else if (!stationAimed) {
@@ -1082,8 +1084,11 @@
           sortStatus.classList.toggle("measurement-ready", showMeasurementAid && measurementClassifies);
           sortStatus.classList.toggle("measurement-adjust", showMeasurementAid && !measurementClassifies);
           const choice = partWithinTolerance ? "ACCEPT" : "REJECT";
+          const family = game.level === 2
+            ? ` · width family ${station.widthMin}–${station.widthMax} mm`
+            : "";
           setTextContent(sortStatus, !stationAimed
-            ? `Aim the needle at Station ${station.label} to unlock sorting.`
+            ? `Aim at Station ${station.label}${family} to unlock sorting.`
             : showMeasurementAid
               ? `PART ${active.part.width.toFixed(1)} mm · JAWS ${reading.toFixed(1)} mm · BAND ${active.part.targetMin.toFixed(1)}–${active.part.targetMax.toFixed(1)} · ${measurementClassifies ? "READY" : "ADJUST"} / ${choice}`
               : `Part ${active.part.width.toFixed(1)} mm · band ${active.part.targetMin.toFixed(1)}–${active.part.targetMax.toFixed(1)} mm · ${choice}.`);
@@ -1093,7 +1098,9 @@
             .find((lane) => lane.part && lane.part.state !== "departing");
           setTextContent(sortStatus, showMeasurementAid && incoming
             ? `NEXT ${incoming.part.width.toFixed(1)} mm · BAND ${incoming.part.targetMin.toFixed(1)}–${incoming.part.targetMax.toFixed(1)} · JAWS ${((game.targetJawRight - game.targetJawLeft) / JAW_UNIT).toFixed(1)} mm`
-            : "Parts are moving toward the active station.");
+            : game.level === 2
+              ? "Parts travel to assigned stations; reposition the needle for each lane."
+              : "Parts are moving toward the active station.");
         }
         updateLessonGuide(active);
         setTextContent(currentScore, String(game.score));
@@ -1220,7 +1227,7 @@
         setTextContent(timerBonus, "");
         setTextContent(sceneDescription, game.level === 1
           ? "A calm chart sector with Station A and one predictable inbound lane for a five-sort tutorial."
-          : "An open chart with three measurement stations and three active inbound lanes carrying varied mechanical parts.");
+          : "An open chart with three measurement stations and three active inbound lanes. Each station handles a distinct width family, so reposition the needle to the assigned node before sorting.");
         game.stations.forEach((station, index) => {
           station.state = index < level.stationCount ? "set" : "waiting";
           station.reading = index < level.stationCount
@@ -1409,10 +1416,10 @@
         const processing = game.lanes.some((lane) =>
           lane.part?.id === game.activePartId && lane.stationIndex === index
         );
-        const color = processing ? palette.gold : selected ? palette.gold : active ? palette.teal : "rgba(206, 195, 156, .52)";
+        const color = processing || selected ? palette.gold : active ? station.color : "rgba(206, 195, 156, .52)";
         context.save();
         context.setLineDash([4, 5]);
-        context.strokeStyle = processing || selected ? "rgba(216, 182, 110, .82)" : active ? "rgba(120, 196, 178, .44)" : "rgba(206, 195, 156, .2)";
+        context.strokeStyle = processing || selected ? "rgba(216, 182, 110, .82)" : active ? station.color : "rgba(206, 195, 156, .2)";
         context.lineWidth = processing || selected ? 2 : 1;
         context.beginPath();
         context.arc(station.x, station.y, processing || selected ? 60 : 54, 0, Math.PI * 2);
@@ -1433,9 +1440,15 @@
         context.fillStyle = palette.gold;
         context.fill();
 
-        text(`STATION ${station.label}`, station.x, station.y + 76, 10, palette.ink, "center", 1.7);
-        text(station.reading, station.x, station.y + 96, 11, active ? palette.teal : palette.muted, "center", 1.4);
-        text(processing ? "MEASURE NOW" : selected ? "AIMED" : `FIX 0${index + 1}`, station.x, station.y - 43, 8, processing || selected ? palette.gold : palette.muted, "center", 1.2);
+        const detailOffset = station.label === "C" && game.level === 2 ? 63 : 76;
+        text(`STATION ${station.label}`, station.x, station.y + detailOffset, 10, palette.ink, "center", 1.7);
+        if (game.level === 2) {
+          text(`WIDTH FAMILY ${station.widthMin}–${station.widthMax} mm`, station.x, station.y + detailOffset + 18, 8, color, "center", .45);
+          text(station.reading, station.x, station.y + detailOffset + 34, 9, active ? color : palette.muted, "center", .8);
+        } else {
+          text(station.reading, station.x, station.y + 96, 11, active ? color : palette.muted, "center", 1.4);
+        }
+        text(processing ? "MEASURE NOW" : selected ? "AIMED" : `FIX 0${index + 1}`, station.x, station.y - 43, 8, processing || selected ? palette.gold : color, "center", 1.2);
       }
 
       function drawBearing(from, to, label, active = false) {
