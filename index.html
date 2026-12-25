@@ -224,13 +224,107 @@
 
     .game-hud {
       top: 16%;
-      right: 4%;
+      right: auto;
+      left: 1%;
+      display: grid;
+      justify-items: start;
+      gap: 7px;
+      width: min(220px, 15%);
     }
 
     .game-hud .menu-button {
       min-height: 34px;
       padding: 7px 12px;
       font-size: 9px;
+    }
+
+    .sort-panel {
+      width: 100%;
+      padding: 8px 9px;
+      border: 1px solid rgba(216, 182, 110, .58);
+      background: rgba(7, 29, 42, .94);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
+    }
+
+    .sort-panel.correct {
+      border-color: #78c4b2;
+      box-shadow: 0 0 18px rgba(120, 196, 178, .38);
+    }
+
+    .sort-panel.incorrect {
+      border-color: #ed8c78;
+      box-shadow: 0 0 18px rgba(237, 140, 120, .38);
+    }
+
+    .sort-heading,
+    .sort-score {
+      color: #90a99f;
+      font-size: 7px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .sort-heading { color: #d8b66e; }
+
+    .sort-active-part {
+      margin: 4px 0;
+      color: #e0d4ad;
+      font-size: 9px;
+      letter-spacing: .06em;
+    }
+
+    .sort-status {
+      min-height: 28px;
+      color: #b2c2b5;
+      font-size: 8px;
+      line-height: 1.45;
+    }
+
+    .sort-status.correct { color: #78c4b2; }
+    .sort-status.incorrect { color: #ed8c78; }
+    .sort-score { margin-top: 5px; }
+
+    .sort-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .sort-action {
+      flex: 1;
+      min-height: 30px;
+      padding: 6px 8px;
+      border: 1px solid;
+      border-radius: 2px;
+      background: rgba(17, 54, 66, .74);
+      cursor: pointer;
+      font: inherit;
+      font-size: 8px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      transition: background-color .18s ease, transform .18s ease;
+    }
+
+    .sort-action:hover:not(:disabled),
+    .sort-action:focus-visible {
+      background: rgba(39, 89, 96, .9);
+      outline: 2px solid #d8b66e;
+      outline-offset: 1px;
+    }
+
+    .sort-action:disabled {
+      cursor: not-allowed;
+      opacity: .38;
+    }
+
+    .sort-action.accept {
+      border-color: rgba(120, 196, 178, .8);
+      color: #78c4b2;
+    }
+
+    .sort-action.reject {
+      border-color: rgba(237, 140, 120, .8);
+      color: #ed8c78;
     }
 
     .jaw-readout {
@@ -317,14 +411,24 @@
             <li>Read the incoming part's target width and its stated tolerance before measuring.</li>
             <li>Each inbound lane sends a uniquely shaped, numbered part toward its matching measurement station. Compare its width with the displayed target range.</li>
             <li>Use the arrow keys to rotate the azimuth needle (left/right: 1°, up/down: 0.1°; hold Shift for 10° or 1° steps). Click a station or inbound lane to aim at it, or drag the needle/compass ring. Match the part's width with A/D or the caliper jaws.</li>
-            <li>Sort the part into <strong>ACCEPT</strong> only when its measured width is within the exact stated tolerance. Sort parts outside that limit into <strong>REJECT</strong>; do not round an out-of-tolerance reading into a pass.</li>
+            <li>When a part reaches its station, set the vernier opening to its displayed width. ACCEPT only an accurately measured part inside its target range; REJECT an accurately measured part outside that range. An inaccurate reading is a sorting error.</li>
           </ol>
           <div class="menu-buttons">
             <button id="back-button" class="menu-button primary" type="button">Back to Menu</button>
           </div>
         </section>
       </section>
-      <div id="game-hud" class="game-hud" hidden>
+      <div id="game-hud" class="game-hud" aria-label="Part sorting controls" hidden>
+        <section class="sort-panel" aria-labelledby="sort-heading">
+          <div id="sort-heading" class="sort-heading">Station Sort</div>
+          <div id="sort-active-part" class="sort-active-part">Waiting for a part</div>
+          <output id="sort-status" class="sort-status" aria-live="polite" aria-atomic="true">A part will be ready when it reaches a station.</output>
+          <div id="sort-score" class="sort-score">0 correct · 0 mistakes</div>
+          <div class="sort-actions">
+            <button id="accept-button" class="sort-action accept" type="button" disabled>Accept</button>
+            <button id="reject-button" class="sort-action reject" type="button" disabled>Reject</button>
+          </div>
+        </section>
         <button id="game-restart-button" class="menu-button" type="button">Restart</button>
       </div>
       <output id="jaw-readout" class="jaw-readout" aria-live="off" hidden>OPENING 50.0 mm</output>
@@ -339,6 +443,7 @@
     Use the left and right arrow keys to rotate the azimuth needle by 1 degree, or the up and down arrow keys for 0.1 degree steps. Hold Shift for 10 degree or 1 degree steps, respectively.
     Click a measurement station or inbound lane to aim at it. Drag the needle or compass ring to set a bearing. Drag either jaw to adjust it independently. The current bearing and jaw opening are displayed.
     Incoming parts display an identification number, actual width, and target tolerance range. Part sizes become more varied as the survey continues.
+    When a part reaches a station, match the vernier opening to its width, then accept it only if the reading is within its target range. Reject accurately measured parts outside that range. Use the Accept and Reject buttons to submit.
   </p>
   <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
   <p id="part-announcement" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
@@ -371,6 +476,11 @@
         lastAnnouncedWidth: 50,
         partCount: 0,
         partSequence: 0,
+        activePartId: null,
+        sortFeedback: null,
+        correctSorts: 0,
+        sortMistakes: 0,
+        audioContext: null,
         stations: [
           { x: 262, y: 235, label: "A", reading: "042°", state: "set" },
           { x: 1018, y: 235, label: "B", reading: "318°", state: "waiting" },
@@ -417,6 +527,11 @@
       const instructionsPanel = document.querySelector("#instructions-panel");
       const gameHud = document.querySelector("#game-hud");
       const jawReadout = document.querySelector("#jaw-readout");
+      const sortActivePart = document.querySelector("#sort-active-part");
+      const sortStatus = document.querySelector("#sort-status");
+      const sortScore = document.querySelector("#sort-score");
+      const acceptButton = document.querySelector("#accept-button");
+      const rejectButton = document.querySelector("#reject-button");
 
       function showTitleMenu() {
         menu.hidden = false;
@@ -460,6 +575,10 @@
       function startPartGenerator(now) {
         game.partCount = 0;
         game.partSequence = 0;
+        game.activePartId = null;
+        game.sortFeedback = null;
+        game.correctSorts = 0;
+        game.sortMistakes = 0;
         game.lanes.forEach((lane, index) => {
           lane.part = createPart(index, now);
           lane.nextSpawnAt = now + 9000 + index * 1400;
@@ -470,6 +589,116 @@
         const station = game.stations[game.lanes[laneIndex].stationIndex];
         document.querySelector("#part-announcement").textContent =
           `Part ${String(part.id).padStart(4, "0")}, ${part.name}, inbound lane ${laneIndex + 1}, traveling to station ${station.label}. Width ${part.width.toFixed(1)} millimeters. Target range ${part.targetMin.toFixed(1)} to ${part.targetMax.toFixed(1)} millimeters.`;
+      }
+
+      function getActivePart() {
+        const laneIndex = game.lanes.findIndex((lane) =>
+          lane.part?.id === game.activePartId && lane.part.state === "docked"
+        );
+        if (laneIndex < 0) return null;
+        return { lane: game.lanes[laneIndex], laneIndex, part: game.lanes[laneIndex].part };
+      }
+
+      function playSortFeedback(correct) {
+        const AudioContextType = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextType) return;
+        if (!game.audioContext) game.audioContext = new AudioContextType();
+        const audio = game.audioContext;
+        const playTones = () => {
+          const tones = correct
+            ? [{ frequency: 660, delay: 0 }, { frequency: 880, delay: .13 }]
+            : [{ frequency: 220, delay: 0 }, { frequency: 164, delay: .18 }];
+          tones.forEach((tone) => {
+            const oscillator = audio.createOscillator();
+            const volume = audio.createGain();
+            const startAt = audio.currentTime + tone.delay;
+            const duration = .16;
+            oscillator.type = correct ? "sine" : "triangle";
+            oscillator.frequency.setValueAtTime(tone.frequency, startAt);
+            volume.gain.setValueAtTime(.0001, startAt);
+            volume.gain.exponentialRampToValueAtTime(correct ? .09 : .07, startAt + .02);
+            volume.gain.exponentialRampToValueAtTime(.0001, startAt + duration);
+            oscillator.connect(volume);
+            volume.connect(audio.destination);
+            oscillator.start(startAt);
+            oscillator.stop(startAt + duration + .01);
+          });
+        };
+        if (audio.state === "suspended") {
+          audio.resume().then(playTones).catch((error) => {
+            console.error("Could not resume sorting feedback audio.", error);
+          });
+        } else {
+          playTones();
+        }
+      }
+
+      function submitSort(choice) {
+        const active = getActivePart();
+        if (game.phase !== "playing" || !active) return;
+
+        const { part } = active;
+        const reading = Math.round(((game.targetJawRight - game.targetJawLeft) / JAW_UNIT) * 10) / 10;
+        const measurementMatches = Math.abs(reading - part.width) <= .050001;
+        const withinTolerance = reading >= part.targetMin && reading <= part.targetMax;
+        const correct = measurementMatches && (choice === (withinTolerance ? "accept" : "reject"));
+        let message;
+        if (!measurementMatches) {
+          message = `MISMEASURED: jaws read ${reading.toFixed(1)} mm; part is ${part.width.toFixed(1)} mm.`;
+        } else if (withinTolerance) {
+          message = choice === "accept"
+            ? `CORRECT ACCEPT: ${reading.toFixed(1)} mm is within ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm.`
+            : `INCORRECT REJECT: ${reading.toFixed(1)} mm is within tolerance; ACCEPT it.`;
+        } else {
+          message = choice === "reject"
+            ? `CORRECT REJECT: ${reading.toFixed(1)} mm is outside ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm.`
+            : `INCORRECT ACCEPT: ${reading.toFixed(1)} mm is outside tolerance; REJECT it.`;
+        }
+
+        if (correct) game.correctSorts += 1;
+        else game.sortMistakes += 1;
+        game.sortFeedback = {
+          id: part.id,
+          correct,
+          message,
+          expiresAt: performance.now() + 3200
+        };
+        part.state = "departing";
+        part.departingAt = performance.now();
+        game.activePartId = null;
+        playSortFeedback(correct);
+      }
+
+      function syncSortingControls(time) {
+        const active = getActivePart();
+        const feedback = game.sortFeedback && time < game.sortFeedback.expiresAt
+          ? game.sortFeedback
+          : null;
+        const sortPanel = document.querySelector(".sort-panel");
+        sortPanel.classList.toggle("correct", Boolean(feedback && feedback.correct));
+        sortPanel.classList.toggle("incorrect", Boolean(feedback && !feedback.correct));
+        sortStatus.classList.toggle("correct", Boolean(feedback && feedback.correct));
+        sortStatus.classList.toggle("incorrect", Boolean(feedback && !feedback.correct));
+
+        if (feedback) {
+          setTextContent(sortActivePart, `RESULT · #${String(feedback.id).padStart(4, "0")}`);
+          setTextContent(sortStatus, feedback.message);
+        } else if (active) {
+          const station = game.stations[active.lane.stationIndex];
+          setTextContent(sortActivePart, `#${String(active.part.id).padStart(4, "0")} · STATION ${station.label}`);
+          setTextContent(sortStatus,
+            `Set jaws to ${active.part.width.toFixed(1)} mm. ACCEPT inside ${active.part.targetMin.toFixed(1)}–${active.part.targetMax.toFixed(1)} mm; otherwise REJECT.`);
+        } else {
+          setTextContent(sortActivePart, "WAITING FOR PART");
+          setTextContent(sortStatus, "Parts are moving to their stations. Sorting unlocks on arrival.");
+        }
+        setTextContent(sortScore, `${game.correctSorts} correct · ${game.sortMistakes} mistakes`);
+        acceptButton.disabled = !active;
+        rejectButton.disabled = !active;
+      }
+
+      function setTextContent(element, value) {
+        if (element.textContent !== value) element.textContent = value;
       }
 
       function startGame() {
@@ -508,6 +737,10 @@
         game.stations[2].state = "waiting";
         game.partCount = 0;
         game.partSequence = 0;
+        game.activePartId = null;
+        game.sortFeedback = null;
+        game.correctSorts = 0;
+        game.sortMistakes = 0;
         game.lanes.forEach((lane) => {
           lane.part = null;
           lane.nextSpawnAt = 0;
@@ -629,13 +862,16 @@
       function drawStation(station, index) {
         const active = station.state === "set";
         const selected = game.selectedTarget?.type === "station" && game.selectedTarget.index === index;
-        const color = selected ? palette.gold : active ? palette.teal : "rgba(206, 195, 156, .52)";
+        const processing = game.lanes.some((lane) =>
+          lane.part?.id === game.activePartId && lane.stationIndex === index
+        );
+        const color = processing ? palette.gold : selected ? palette.gold : active ? palette.teal : "rgba(206, 195, 156, .52)";
         context.save();
         context.setLineDash([4, 5]);
-        context.strokeStyle = selected ? "rgba(216, 182, 110, .82)" : active ? "rgba(120, 196, 178, .44)" : "rgba(206, 195, 156, .2)";
-        context.lineWidth = selected ? 2 : 1;
+        context.strokeStyle = processing || selected ? "rgba(216, 182, 110, .82)" : active ? "rgba(120, 196, 178, .44)" : "rgba(206, 195, 156, .2)";
+        context.lineWidth = processing || selected ? 2 : 1;
         context.beginPath();
-        context.arc(station.x, station.y, selected ? 60 : 54, 0, Math.PI * 2);
+        context.arc(station.x, station.y, processing || selected ? 60 : 54, 0, Math.PI * 2);
         context.stroke();
         context.restore();
 
@@ -655,7 +891,7 @@
 
         text(`STATION ${station.label}`, station.x, station.y + 76, 10, palette.ink, "center", 1.7);
         text(station.reading, station.x, station.y + 96, 11, active ? palette.teal : palette.muted, "center", 1.4);
-        text(selected ? "AIMED" : `FIX 0${index + 1}`, station.x, station.y - 43, 8, selected ? palette.gold : palette.muted, "center", 1.2);
+        text(processing ? "MEASURE NOW" : selected ? "AIMED" : `FIX 0${index + 1}`, station.x, station.y - 43, 8, processing || selected ? palette.gold : palette.muted, "center", 1.2);
       }
 
       function drawBearing(from, to, label, active = false) {
@@ -713,6 +949,7 @@
 
       function updatePartFlow(time, delta) {
         if (game.phase !== "playing") return;
+        if (game.sortFeedback && time >= game.sortFeedback.expiresAt) game.sortFeedback = null;
         game.lanes.forEach((lane, index) => {
           const part = lane.part;
           if (!part) {
@@ -735,24 +972,25 @@
               part.state = "docked";
               part.dockedAt = time;
             }
-          } else if (part.state === "docked" && time - part.dockedAt >= 4200) {
-            part.state = "departing";
-            part.departingAt = time;
           } else if (part.state === "departing" && time - part.departingAt >= 900) {
             lane.part = null;
             lane.nextSpawnAt = time + 650;
           }
         });
+        if (!game.activePartId && !game.sortFeedback) {
+          const waitingLane = game.lanes.find((lane) => lane.part?.state === "docked");
+          if (waitingLane) game.activePartId = waitingLane.part.id;
+        }
       }
 
-      function drawPartShape(part, point) {
+      function drawPartShape(part, point, highlighted) {
         const scale = Math.max(.68, Math.min(1.38, .62 + part.width / 115));
         context.save();
         context.translate(point.x, point.y);
         context.rotate(part.rotation);
         context.scale(scale, scale);
         context.shadowColor = part.color;
-        context.shadowBlur = 8;
+        context.shadowBlur = highlighted ? 18 : 8;
         context.fillStyle = part.color;
         context.strokeStyle = part.color;
         context.lineWidth = 5;
@@ -849,9 +1087,20 @@
           const easedProgress = part.progress * part.progress * (3 - 2 * part.progress);
           const point = partRoutePoint(route, part.state === "queued" ? 0 : easedProgress);
           const alpha = part.state === "departing" ? Math.max(0, 1 - (game.elapsed - part.departingAt) / 900) : 1;
+          const feedback = game.sortFeedback?.id === part.id && game.elapsed < game.sortFeedback.expiresAt;
           context.save();
           context.globalAlpha = alpha;
-          drawPartShape(part, point);
+          if (feedback) {
+            context.beginPath();
+            context.arc(point.x, point.y, 26, 0, Math.PI * 2);
+            context.strokeStyle = game.sortFeedback.correct ? palette.teal : "#ed8c78";
+            context.lineWidth = 2;
+            context.shadowColor = context.strokeStyle;
+            context.shadowBlur = 15;
+            context.stroke();
+            context.shadowBlur = 0;
+          }
+          drawPartShape(part, point, part.id === game.activePartId);
           context.fillStyle = "rgba(7, 29, 42, .94)";
           context.fillRect(point.x + 19, point.y - 27, 67, 15);
           text(`#${String(part.id).padStart(4, "0")} · ${part.width.toFixed(1)} mm`, point.x + 52, point.y - 19, 6, part.color, "center", .2);
@@ -968,6 +1217,7 @@
           const x = lane.x;
           const selected = game.selectedTarget?.type === "lane" && game.selectedTarget.index === index;
           const part = lane.part;
+          const processing = part?.id === game.activePartId;
           const stationLabel = game.stations[lane.stationIndex].label;
           const status = !part
             ? "NEXT"
@@ -976,11 +1226,11 @@
               : part.state === "traveling"
                 ? `TO STATION ${stationLabel}`
                 : part.state === "docked"
-                  ? `AT STATION ${stationLabel}`
+                  ? processing ? "READY TO SORT" : `WAITING AT ${stationLabel}`
                   : "CLEARED";
-          context.strokeStyle = selected ? palette.gold : "rgba(185, 198, 172, .32)";
-          context.lineWidth = selected ? 2 : 1;
-          if (selected) {
+          context.strokeStyle = selected || processing ? palette.gold : "rgba(185, 198, 172, .32)";
+          context.lineWidth = selected || processing ? 2 : 1;
+          if (selected || processing) {
             context.shadowColor = palette.gold;
             context.shadowBlur = 10;
           }
@@ -1025,6 +1275,7 @@
         game.heading = (game.heading + headingDelta * headingEase + 360) % 360;
         updateSelectedTarget();
         updatePartFlow(time, delta);
+        syncSortingControls(time);
 
         const feedbackActive = time < game.jawFeedbackUntil;
         if (feedbackActive !== game.jawFeedbackActive) {
@@ -1252,6 +1503,14 @@
       });
       document.querySelector("#restart-button").addEventListener("click", restartGame);
       document.querySelector("#game-restart-button").addEventListener("click", restartGame);
+      acceptButton.addEventListener("click", () => {
+        submitSort("accept");
+        canvas.focus();
+      });
+      rejectButton.addEventListener("click", () => {
+        submitSort("reject");
+        canvas.focus();
+      });
       window.addEventListener("resize", resizeCanvas);
       resizeCanvas();
       requestAnimationFrame(render);
