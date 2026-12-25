@@ -301,7 +301,7 @@
           <h1><span>Compass</span>Caliper</h1>
           <p class="menu-description">
             Set your sights, measure each instrument part, and keep the survey true.
-            Precision is the difference between a perfect fit and a rejected reading.
+            New components stream through the chart lanes, with sizes that grow more varied over time.
           </p>
           <div class="menu-buttons">
             <button id="start-button" class="menu-button primary" type="button">Start Game</button>
@@ -315,6 +315,7 @@
           <h2 id="instructions-title">How to Survey</h2>
           <ol>
             <li>Read the incoming part's target width and its stated tolerance before measuring.</li>
+            <li>Each inbound lane sends a uniquely shaped, numbered part toward its matching measurement station. Compare its width with the displayed target range.</li>
             <li>Use the arrow keys to rotate the azimuth needle (left/right: 1°, up/down: 0.1°; hold Shift for 10° or 1° steps). Click a station or inbound lane to aim at it, or drag the needle/compass ring. Match the part's width with A/D or the caliper jaws.</li>
             <li>Sort the part into <strong>ACCEPT</strong> only when its measured width is within the exact stated tolerance. Sort parts outside that limit into <strong>REJECT</strong>; do not round an out-of-tolerance reading into a pass.</li>
           </ol>
@@ -331,14 +332,16 @@
   </main>
   <p id="scene-description" class="visually-hidden">
     A cartographer's sea chart. Three measurement stations surround a central azimuth needle.
-    Incoming instrument parts wait in lanes along the lower edge of the chart.
+    Numbered mechanical parts with measured widths and target tolerance ranges travel from three inbound lanes toward their matching stations.
   </p>
   <p id="rig-controls" class="visually-hidden">
     During play, press A to narrow the caliper jaws and D to widen them in 0.1 millimeter steps; hold Shift for 1 millimeter steps.
     Use the left and right arrow keys to rotate the azimuth needle by 1 degree, or the up and down arrow keys for 0.1 degree steps. Hold Shift for 10 degree or 1 degree steps, respectively.
     Click a measurement station or inbound lane to aim at it. Drag the needle or compass ring to set a bearing. Drag either jaw to adjust it independently. The current bearing and jaw opening are displayed.
+    Incoming parts display an identification number, actual width, and target tolerance range. Part sizes become more varied as the survey continues.
   </p>
   <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
+  <p id="part-announcement" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
   <script>
     (() => {
       "use strict";
@@ -366,15 +369,17 @@
         previousFrame: 0,
         lastAnnouncement: -Infinity,
         lastAnnouncedWidth: 50,
+        partCount: 0,
+        partSequence: 0,
         stations: [
           { x: 262, y: 235, label: "A", reading: "042°", state: "set" },
           { x: 1018, y: 235, label: "B", reading: "318°", state: "waiting" },
           { x: 640, y: 465, label: "C", reading: "— — —", state: "waiting" }
         ],
         lanes: [
-          { x: 280, label: "INBOUND 01", part: "PIVOT PIN", status: "READY" },
-          { x: 640, label: "INBOUND 02", part: "SIGHT ARM", status: "READY" },
-          { x: 1000, label: "INBOUND 03", part: "INDEX PLATE", status: "READY" }
+          { x: 280, label: "INBOUND 01", stationIndex: 0, part: null, nextSpawnAt: 0 },
+          { x: 640, label: "INBOUND 02", stationIndex: 2, part: null, nextSpawnAt: 0 },
+          { x: 1000, label: "INBOUND 03", stationIndex: 1, part: null, nextSpawnAt: 0 }
         ]
       };
 
@@ -393,6 +398,19 @@
       const MIN_JAW_GAP = 16 * JAW_UNIT;
       const MAX_JAW_GAP = 80 * JAW_UNIT;
       const JAW_RAIL_LIMIT = 130;
+      const PART_TYPES = [
+        { name: "HEX BOLT", shape: "bolt", color: "#d8b66e" },
+        { name: "SIGHT WASHER", shape: "washer", color: "#78c4b2" },
+        { name: "INDEX GEAR", shape: "gear", color: "#c5d1cd" },
+        { name: "PIVOT PIN", shape: "pin", color: "#d59672" },
+        { name: "RETURN SPRING", shape: "spring", color: "#82b8d7" },
+        { name: "MOUNT BRACKET", shape: "bracket", color: "#c0a3de" }
+      ];
+      const PART_ROUTES = [
+        { start: { x: 280, y: 548 }, control: { x: 115, y: 448 }, end: { x: 333, y: 300 } },
+        { start: { x: 640, y: 548 }, control: { x: 640, y: 480 }, end: { x: 640, y: 404 } },
+        { start: { x: 1000, y: 548 }, control: { x: 1165, y: 448 }, end: { x: 947, y: 300 } }
+      ];
 
       const menu = document.querySelector("#main-menu");
       const titlePanel = document.querySelector("#title-panel");
@@ -409,11 +427,57 @@
         game.phase = "ready";
       }
 
+      function createPart(laneIndex, now) {
+        game.partCount += 1;
+        game.partSequence += 1;
+        const variety = Math.min(1, (game.partCount - 1) / 24);
+        const minimumWidth = 24 - variety * 8;
+        const maximumWidth = 38 + variety * 34;
+        const nominalWidth = minimumWidth + Math.random() * (maximumWidth - minimumWidth);
+        const tolerance = .2 + Math.random() * (.35 + variety * .65);
+        const actualOffset = Math.random() < .72
+          ? (Math.random() * 2 - 1) * tolerance * .8
+          : (Math.random() < .5 ? -1 : 1) * (tolerance + .05 + Math.random() * (.5 + variety * 1.4));
+        const roundWidth = (value) => Math.round(value * 10) / 10;
+        const kind = PART_TYPES[(game.partSequence - 1) % PART_TYPES.length];
+        return {
+          id: game.partSequence,
+          name: kind.name,
+          shape: kind.shape,
+          color: kind.color,
+          width: roundWidth(Math.max(16, Math.min(80, nominalWidth + actualOffset))),
+          targetMin: roundWidth(nominalWidth - tolerance),
+          targetMax: roundWidth(nominalWidth + tolerance),
+          rotation: (Math.random() - .5) * .35,
+          progress: 0,
+          state: "queued",
+          launchAt: now + laneIndex * 1300,
+          dockedAt: 0,
+          departingAt: 0
+        };
+      }
+
+      function startPartGenerator(now) {
+        game.partCount = 0;
+        game.partSequence = 0;
+        game.lanes.forEach((lane, index) => {
+          lane.part = createPart(index, now);
+          lane.nextSpawnAt = now + 9000 + index * 1400;
+        });
+      }
+
+      function announcePart(part, laneIndex) {
+        const station = game.stations[game.lanes[laneIndex].stationIndex];
+        document.querySelector("#part-announcement").textContent =
+          `Part ${String(part.id).padStart(4, "0")}, ${part.name}, inbound lane ${laneIndex + 1}, traveling to station ${station.label}. Width ${part.width.toFixed(1)} millimeters. Target range ${part.targetMin.toFixed(1)} to ${part.targetMax.toFixed(1)} millimeters.`;
+      }
+
       function startGame() {
         game.phase = "playing";
         menu.hidden = true;
         gameHud.hidden = false;
         jawReadout.hidden = false;
+        startPartGenerator(performance.now());
         canvas.focus();
       }
 
@@ -435,15 +499,18 @@
         game.lastAnnouncedWidth = 50;
         game.lastAnnouncement = -Infinity;
         document.querySelector("#measurement-announcement").textContent = "";
+        document.querySelector("#part-announcement").textContent = "";
         game.stations[0].reading = "042°";
         game.stations[0].state = "set";
         game.stations[1].reading = "318°";
         game.stations[1].state = "waiting";
         game.stations[2].reading = "— — —";
         game.stations[2].state = "waiting";
-        game.lanes.forEach((lane, index) => {
-          lane.label = `INBOUND 0${index + 1}`;
-          lane.status = "READY";
+        game.partCount = 0;
+        game.partSequence = 0;
+        game.lanes.forEach((lane) => {
+          lane.part = null;
+          lane.nextSpawnAt = 0;
         });
         showTitleMenu();
       }
@@ -604,6 +671,194 @@
         text(label, (startX + endX) / 2, (startY + endY) / 2 - 10, 8, palette.muted, "center", 1);
       }
 
+      function partRoutePoint(route, progress) {
+        const t = Math.max(0, Math.min(1, progress));
+        const inverse = 1 - t;
+        return {
+          x: inverse * inverse * route.start.x + 2 * inverse * t * route.control.x + t * t * route.end.x,
+          y: inverse * inverse * route.start.y + 2 * inverse * t * route.control.y + t * t * route.end.y
+        };
+      }
+
+      function drawPartRoutes() {
+        PART_ROUTES.forEach((route) => {
+          context.save();
+          context.beginPath();
+          context.moveTo(route.start.x, route.start.y);
+          context.quadraticCurveTo(route.control.x, route.control.y, route.end.x, route.end.y);
+          context.setLineDash([3, 9]);
+          context.strokeStyle = "rgba(120, 196, 178, .2)";
+          context.lineWidth = 1.5;
+          context.stroke();
+          context.restore();
+
+          const point = partRoutePoint(route, .67);
+          const angle = Math.atan2(
+            route.end.y - route.control.y,
+            route.end.x - route.control.x
+          );
+          context.save();
+          context.translate(point.x, point.y);
+          context.rotate(angle);
+          context.beginPath();
+          context.moveTo(6, 0);
+          context.lineTo(-4, -4);
+          context.lineTo(-4, 4);
+          context.closePath();
+          context.fillStyle = "rgba(120, 196, 178, .42)";
+          context.fill();
+          context.restore();
+        });
+      }
+
+      function updatePartFlow(time, delta) {
+        if (game.phase !== "playing") return;
+        game.lanes.forEach((lane, index) => {
+          const part = lane.part;
+          if (!part) {
+            if (time >= lane.nextSpawnAt) {
+              lane.part = createPart(index, time);
+              lane.part.state = "traveling";
+              lane.part.launchAt = time;
+              announcePart(lane.part, index);
+            }
+            return;
+          }
+
+          if (part.state === "queued" && time >= part.launchAt) {
+            part.state = "traveling";
+            announcePart(part, index);
+          }
+          if (part.state === "traveling") {
+            part.progress = Math.min(1, part.progress + delta / 7200);
+            if (part.progress >= 1) {
+              part.state = "docked";
+              part.dockedAt = time;
+            }
+          } else if (part.state === "docked" && time - part.dockedAt >= 4200) {
+            part.state = "departing";
+            part.departingAt = time;
+          } else if (part.state === "departing" && time - part.departingAt >= 900) {
+            lane.part = null;
+            lane.nextSpawnAt = time + 650;
+          }
+        });
+      }
+
+      function drawPartShape(part, point) {
+        const scale = Math.max(.68, Math.min(1.38, .62 + part.width / 115));
+        context.save();
+        context.translate(point.x, point.y);
+        context.rotate(part.rotation);
+        context.scale(scale, scale);
+        context.shadowColor = part.color;
+        context.shadowBlur = 8;
+        context.fillStyle = part.color;
+        context.strokeStyle = part.color;
+        context.lineWidth = 5;
+        context.lineCap = "round";
+        context.lineJoin = "round";
+
+        if (part.shape === "bolt") {
+          context.fillRect(-13, -4, 27, 8);
+          context.beginPath();
+          for (let side = 0; side < 6; side++) {
+            const angle = side * Math.PI / 3;
+            const x = -13 + Math.cos(angle) * 9;
+            const y = Math.sin(angle) * 9;
+            if (side === 0) context.moveTo(x, y);
+            else context.lineTo(x, y);
+          }
+          context.closePath();
+          context.fill();
+          context.beginPath();
+          context.moveTo(4, 0);
+          context.lineTo(15, 0);
+          context.stroke();
+        } else if (part.shape === "washer") {
+          context.beginPath();
+          context.arc(0, 0, 14, 0, Math.PI * 2);
+          context.fill();
+          context.beginPath();
+          context.arc(0, 0, 6, 0, Math.PI * 2);
+          context.fillStyle = "#0d3040";
+          context.fill();
+          context.strokeStyle = "rgba(224, 212, 173, .9)";
+          context.lineWidth = 1.5;
+          context.stroke();
+        } else if (part.shape === "gear") {
+          context.beginPath();
+          for (let tooth = 0; tooth < 24; tooth++) {
+            const angle = tooth * Math.PI / 12;
+            const radius = tooth % 2 === 0 ? 16 : 12;
+            const x = Math.cos(angle) * radius;
+            const y = Math.sin(angle) * radius;
+            if (tooth === 0) context.moveTo(x, y);
+            else context.lineTo(x, y);
+          }
+          context.closePath();
+          context.fill();
+          context.beginPath();
+          context.arc(0, 0, 5, 0, Math.PI * 2);
+          context.fillStyle = "#0d3040";
+          context.fill();
+        } else if (part.shape === "pin") {
+          context.beginPath();
+          context.moveTo(-13, -4);
+          context.lineTo(11, -4);
+          context.arc(11, 0, 4, -Math.PI / 2, Math.PI / 2);
+          context.lineTo(-13, 4);
+          context.arc(-13, 0, 4, Math.PI / 2, -Math.PI / 2);
+          context.closePath();
+          context.fill();
+          context.fillStyle = "rgba(8, 32, 43, .6)";
+          context.fillRect(-5, -4, 3, 8);
+          context.fillRect(4, -4, 3, 8);
+        } else if (part.shape === "spring") {
+          context.beginPath();
+          context.moveTo(-18, 0);
+          for (let coil = 0; coil < 8; coil++) {
+            context.lineTo(-14 + coil * 4, coil % 2 === 0 ? -9 : 9);
+          }
+          context.lineTo(18, 0);
+          context.stroke();
+          context.beginPath();
+          context.arc(-19, 0, 2, 0, Math.PI * 2);
+          context.arc(19, 0, 2, 0, Math.PI * 2);
+          context.fill();
+        } else {
+          context.beginPath();
+          context.moveTo(-15, -12);
+          context.lineTo(-15, 8);
+          context.lineTo(15, 8);
+          context.lineTo(15, -12);
+          context.stroke();
+          context.beginPath();
+          context.arc(-15, -12, 3, 0, Math.PI * 2);
+          context.arc(15, -12, 3, 0, Math.PI * 2);
+          context.fill();
+        }
+        context.restore();
+      }
+
+      function drawParts() {
+        game.lanes.forEach((lane, index) => {
+          const part = lane.part;
+          if (!part) return;
+          const route = PART_ROUTES[index];
+          const easedProgress = part.progress * part.progress * (3 - 2 * part.progress);
+          const point = partRoutePoint(route, part.state === "queued" ? 0 : easedProgress);
+          const alpha = part.state === "departing" ? Math.max(0, 1 - (game.elapsed - part.departingAt) / 900) : 1;
+          context.save();
+          context.globalAlpha = alpha;
+          drawPartShape(part, point);
+          context.fillStyle = "rgba(7, 29, 42, .94)";
+          context.fillRect(point.x + 19, point.y - 27, 67, 15);
+          text(`#${String(part.id).padStart(4, "0")} · ${part.width.toFixed(1)} mm`, point.x + 52, point.y - 19, 6, part.color, "center", .2);
+          context.restore();
+        });
+      }
+
       function drawCaliper(time) {
         const cx = RIG.x;
         const cy = RIG.y;
@@ -708,24 +963,40 @@
         const y = 603;
         line(66, 550, WIDTH - 66, 550, "rgba(216, 182, 110, .36)");
         text("PARTS IN TRANSIT", 66, 573, 9, palette.gold, "left", 2);
+        text(`SIZE VARIETY ${Math.min(100, Math.round(game.partCount / 24 * 100))}%`, WIDTH - 66, 573, 8, palette.muted, "right", 1);
         game.lanes.forEach((lane, index) => {
           const x = lane.x;
           const selected = game.selectedTarget?.type === "lane" && game.selectedTarget.index === index;
+          const part = lane.part;
+          const stationLabel = game.stations[lane.stationIndex].label;
+          const status = !part
+            ? "NEXT"
+            : part.state === "queued"
+              ? "QUEUED"
+              : part.state === "traveling"
+                ? `TO STATION ${stationLabel}`
+                : part.state === "docked"
+                  ? `AT STATION ${stationLabel}`
+                  : "CLEARED";
           context.strokeStyle = selected ? palette.gold : "rgba(185, 198, 172, .32)";
           context.lineWidth = selected ? 2 : 1;
           if (selected) {
             context.shadowColor = palette.gold;
             context.shadowBlur = 10;
           }
-          context.strokeRect(x - 112, y - 13, 224, 57);
+          context.strokeRect(x - 112, y - 24, 224, 69);
           context.shadowBlur = 0;
           context.beginPath();
-          context.arc(x - 91, y + 15, 6, 0, Math.PI * 2);
-          context.strokeStyle = palette.teal;
+          context.arc(x - 98, y - 12, 3, 0, Math.PI * 2);
+          context.fillStyle = part ? part.color : palette.muted;
+          context.fill();
+          context.strokeStyle = part ? part.color : palette.muted;
           context.stroke();
-          text(lane.label, x - 75, y - 1, 8, palette.muted, "left", 1.1);
-          text(lane.part, x - 75, y + 17, 10, palette.ink, "left", 1.2);
-          text(selected ? "AIMED" : lane.status, x + 97, y + 16, 7, selected ? palette.gold : palette.teal, "right", .8);
+          text(lane.label, x - 91, y - 12, 7, palette.muted, "left", .6);
+          text(selected ? "AIMED" : status, x + 99, y - 12, 6, selected ? palette.gold : palette.teal, "right", .2);
+          text(part ? `#${String(part.id).padStart(4, "0")} · ${part.name}` : "PART GENERATOR READY", x - 99, y + 4, 8, part ? part.color : palette.ink, "left", .3);
+          text(part ? `WIDTH  ${part.width.toFixed(1)} mm` : "WIDTH  —", x - 99, y + 19, 7, palette.ink, "left", .4);
+          text(part ? `TARGET  ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm` : "TARGET  —", x - 99, y + 32, 7, palette.muted, "left", .3);
         });
       }
 
@@ -753,6 +1024,7 @@
         const headingDelta = ((game.targetHeading - game.heading + 540) % 360) - 180;
         game.heading = (game.heading + headingDelta * headingEase + 360) % 360;
         updateSelectedTarget();
+        updatePartFlow(time, delta);
 
         const feedbackActive = time < game.jawFeedbackUntil;
         if (feedbackActive !== game.jawFeedbackActive) {
@@ -764,10 +1036,12 @@
         context.clearRect(0, 0, WIDTH, HEIGHT);
         drawBackground(time);
         drawHeader();
+        drawPartRoutes();
         drawBearing(game.stations[0], RIG, "042°", true);
         drawBearing(game.stations[1], RIG, "318°");
         drawBearing(game.stations[2], RIG, "— — —");
         game.stations.forEach(drawStation);
+        drawParts();
         drawCaliper(time);
         drawLanes();
         drawScale();
@@ -891,7 +1165,7 @@
           event.preventDefault();
           return;
         }
-        const laneIndex = game.lanes.findIndex((lane) => point.x >= lane.x - 112 && point.x <= lane.x + 112 && point.y >= 590 && point.y <= 647);
+        const laneIndex = game.lanes.findIndex((lane) => point.x >= lane.x - 112 && point.x <= lane.x + 112 && point.y >= 578 && point.y <= 649);
         if (laneIndex >= 0) {
           selectTarget("lane", laneIndex);
           canvas.focus();
