@@ -250,6 +250,15 @@
       font-size: 8px;
     }
 
+    .game-controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+      width: 100%;
+    }
+
+    .game-controls .menu-button { width: 100%; }
+
     .game-hud.level-two {
       right: auto;
       left: 1%;
@@ -804,7 +813,7 @@
             <button id="start-button" class="menu-button primary" type="button">Begin Level 1</button>
             <button id="instructions-button" class="menu-button" type="button">Instructions</button>
           </div>
-          <div class="menu-meta">Three minutes · Five correct sorts · Station A</div>
+          <div class="menu-meta">Three minutes · Five correct sorts · Three failures end the survey</div>
         </div>
         <section id="instructions-panel" class="menu-panel instructions-panel" aria-labelledby="instructions-title" hidden>
           <div class="menu-kicker">Level 01 · Guided Field Exercise</div>
@@ -816,6 +825,7 @@
             <li>ACCEPT a part whose measured width is inside its target range. REJECT a part whose width is outside it. Exact measurements earn PERFECT; other correct sorts earn CLEAN.</li>
             <li>Complete five correct sorts. The calm-water survey gives you three minutes, and correct sorts add bonus time based on your combo.</li>
             <li>Level 2 requires one unbroken combo chain across all three stations. Perfect streaks earn escalating points, and every sixth part grants a 12-second precision bonus for an exact match.</li>
+            <li>Three sorting or positioning failures end the run. Use Pause or Escape to stop the timer, then Resume when ready.</li>
           </ol>
           <div class="menu-buttons">
             <button id="back-button" class="menu-button primary" type="button">Back to Menu</button>
@@ -829,15 +839,37 @@
           <div class="menu-buttons">
             <button id="continue-button" class="menu-button primary" type="button">Continue to Level 2</button>
             <button id="replay-button" class="menu-button" type="button">Replay Level 1</button>
+            <button id="completion-main-menu-button" class="menu-button" type="button">Main Menu</button>
+          </div>
+        </section>
+        <section id="victory-panel" class="menu-panel instructions-panel" aria-labelledby="victory-title" hidden>
+          <div class="menu-kicker">Survey Complete · Open Chart</div>
+          <h2 id="victory-title">Victory!</h2>
+          <p class="menu-description">Both chart surveys are complete. The sea lanes are clear.</p>
+          <p id="victory-summary" class="menu-meta"></p>
+          <div class="menu-buttons">
+            <button id="victory-restart-button" class="menu-button primary" type="button">Restart</button>
+            <button id="victory-main-menu-button" class="menu-button" type="button">Main Menu</button>
+          </div>
+        </section>
+        <section id="pause-panel" class="menu-panel instructions-panel" aria-labelledby="pause-title" hidden>
+          <div class="menu-kicker">Survey Suspended</div>
+          <h2 id="pause-title">Paused</h2>
+          <p class="menu-description">The timer, parts, and navigation are paused.</p>
+          <div class="menu-buttons">
+            <button id="resume-button" class="menu-button primary" type="button">Resume</button>
+            <button id="pause-restart-button" class="menu-button" type="button">Restart</button>
+            <button id="pause-main-menu-button" class="menu-button" type="button">Main Menu</button>
           </div>
         </section>
         <section id="failure-panel" class="menu-panel instructions-panel" aria-labelledby="failure-title" hidden>
-          <div class="menu-kicker">Calm Waters · Time Expired</div>
-          <h2 id="failure-title">Survey Paused</h2>
-          <p id="failure-description" class="menu-description">The timer expired before the sorting quota was complete.</p>
+          <div id="failure-kicker" class="menu-kicker">Survey Ended</div>
+          <h2 id="failure-title">Game Over</h2>
+          <p id="failure-description" class="menu-description">The survey ended before the objectives were complete.</p>
           <p id="final-score" class="menu-meta"></p>
           <div class="menu-buttons">
             <button id="retry-button" class="menu-button primary" type="button">Retry Survey</button>
+            <button id="failure-main-menu-button" class="menu-button" type="button">Main Menu</button>
           </div>
         </section>
       </section>
@@ -881,14 +913,17 @@
             <div><span>Perfect</span><strong id="perfect-passes">0</strong></div>
             <div><span>Accepted</span><strong id="accepted-parts">0</strong></div>
             <div><span>Rejected</span><strong id="rejected-parts">0</strong></div>
-            <div><span>Mistakes</span><strong id="sort-mistakes">0</strong></div>
+            <div><span>Failures</span><strong id="sort-mistakes">0 / 3</strong></div>
           </div>
           <div class="sort-actions">
             <button id="accept-button" class="sort-action accept" type="button" disabled>Accept</button>
             <button id="reject-button" class="sort-action reject" type="button" disabled>Reject</button>
           </div>
         </section>
-        <button id="game-restart-button" class="menu-button" type="button">Restart</button>
+        <div class="game-controls">
+          <button id="pause-button" class="menu-button" type="button">Pause</button>
+          <button id="game-restart-button" class="menu-button" type="button">Restart</button>
+        </div>
       </div>
       <div id="notification-stack" class="notification-stack" aria-live="polite" aria-relevant="additions" aria-atomic="false"></div>
       <output id="jaw-readout" class="jaw-readout" aria-live="off" hidden>OPENING 50.0 mm</output>
@@ -906,7 +941,7 @@
     When a part reaches the station, match the vernier opening to its width. An exact measurement is perfect; a correct in-range accept or out-of-range reject is clean; a measurement or sorting decision that misclassifies the part is a mistake.
     Correct consecutive sorts increase the combo multiplier, perfect passes earn bonus points, and mistakes reset the combo. The HUD shows score, highest combo, perfect passes, accepts, and rejects.
     Level 1 takes place in calm waters with one station and one inbound lane. Complete five correct sorts within three minutes; correct sorts extend the timer. Continuing unlocks Level 2 with three active stations and lanes, each with a distinct width family.
-    Lane destinations rotate every three incoming parts, so check the announced station and re-aim before sorting. Level 2 requires one unbroken sequence of correct sorts across all three stations. Consecutive perfect measurements earn escalating points; every sixth part is a high-value precision part worth a larger timer extension on a perfect match. The first wrong-node attempt on a part costs five seconds and resets the combo. Declination storms warn before crossing routes; drag the caliper hub to move the rig around active storm zones.
+    Lane destinations rotate every three incoming parts, so check the announced station and re-aim before sorting. Level 2 requires one unbroken sequence of correct sorts across all three stations. Consecutive perfect measurements earn escalating points; every sixth part is a high-value precision part worth a larger timer extension on a perfect match. The first wrong-node attempt on a part costs five seconds and resets the combo. Three sorting or positioning failures, or an expired countdown, end the run. Press Escape or the Pause button to suspend play; Resume preserves the remaining time and part positions.
   </p>
   <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
   <p id="part-announcement" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
@@ -922,6 +957,8 @@
       const game = {
         phase: "ready",
         level: 1,
+        pausedAt: 0,
+        failureReason: null,
         elapsed: 0,
         heading: 28,
         targetHeading: 28,
@@ -995,6 +1032,7 @@
       const MIN_JAW_GAP = 16 * JAW_UNIT;
       const MAX_JAW_GAP = 80 * JAW_UNIT;
       const JAW_RAIL_LIMIT = 130;
+      const FAILURE_LIMIT = 3;
       const LEVEL_ONE = {
         quota: 5,
         timeMs: 180_000,
@@ -1057,7 +1095,11 @@
       const completionTitle = document.querySelector("#completion-title");
       const completionDescription = document.querySelector("#completion-description");
       const failureDescription = document.querySelector("#failure-description");
+      const failureKicker = document.querySelector("#failure-kicker");
       const failurePanel = document.querySelector("#failure-panel");
+      const victoryPanel = document.querySelector("#victory-panel");
+      const victorySummary = document.querySelector("#victory-summary");
+      const pausePanel = document.querySelector("#pause-panel");
       const gameHud = document.querySelector("#game-hud");
       const jawReadout = document.querySelector("#jaw-readout");
       const timerRow = document.querySelector("#timer-row");
@@ -1065,6 +1107,7 @@
       const timerBonus = document.querySelector("#timer-bonus");
       const finalScore = document.querySelector("#final-score");
       const retryButton = document.querySelector("#retry-button");
+      const resumeButton = document.querySelector("#resume-button");
       const replayButton = document.querySelector("#replay-button");
       const completionSummary = document.querySelector("#completion-summary");
       const continueButton = document.querySelector("#continue-button");
@@ -1101,10 +1144,75 @@
         titlePanel.hidden = false;
         instructionsPanel.hidden = true;
         completionPanel.hidden = true;
+        victoryPanel.hidden = true;
+        pausePanel.hidden = true;
         failurePanel.hidden = true;
         gameHud.hidden = true;
         jawReadout.hidden = true;
+        game.pausedAt = 0;
+        game.failureReason = null;
         game.phase = "ready";
+        document.querySelector("#start-button").focus();
+      }
+
+      function pauseGame() {
+        if (game.phase !== "playing") return;
+        const now = performance.now();
+        if (now >= game.timerDeadline) {
+          failLevel("timer");
+          return;
+        }
+        game.pausedAt = now;
+        game.phase = "paused";
+        game.dragMode = null;
+        game.dragOffset = 0;
+        game.dragOffsetX = 0;
+        game.dragOffsetY = 0;
+        clearGameNotifications();
+        menu.hidden = false;
+        titlePanel.hidden = true;
+        instructionsPanel.hidden = true;
+        completionPanel.hidden = true;
+        victoryPanel.hidden = true;
+        pausePanel.hidden = false;
+        failurePanel.hidden = true;
+        gameHud.hidden = true;
+        jawReadout.hidden = true;
+        acceptButton.disabled = true;
+        rejectButton.disabled = true;
+        resumeButton.focus();
+      }
+
+      function resumeGame() {
+        if (game.phase !== "paused") return;
+        const now = performance.now();
+        const pausedDuration = Math.max(0, now - game.pausedAt);
+        game.timerDeadline += pausedDuration;
+        game.stormEpoch += pausedDuration;
+        game.lanes.forEach((lane) => {
+          if (Number.isFinite(lane.nextSpawnAt) && lane.nextSpawnAt > game.pausedAt) {
+            lane.nextSpawnAt += pausedDuration;
+          }
+          if (!lane.part) return;
+          lane.part.launchAt += pausedDuration;
+          if (lane.part.dockedAt) lane.part.dockedAt += pausedDuration;
+          if (lane.part.departingAt) lane.part.departingAt += pausedDuration;
+          if (lane.part.positionPenaltyUntil > game.pausedAt) {
+            lane.part.positionPenaltyUntil += pausedDuration;
+          }
+        });
+        if (game.sortFeedback && game.sortFeedback.expiresAt > game.pausedAt) {
+          game.sortFeedback.expiresAt += pausedDuration;
+        }
+        if (game.timerBonusUntil > game.pausedAt) game.timerBonusUntil += pausedDuration;
+        if (game.timerBoostUntil > game.pausedAt) game.timerBoostUntil += pausedDuration;
+        if (game.jawFeedbackUntil > game.pausedAt) game.jawFeedbackUntil += pausedDuration;
+        game.pausedAt = 0;
+        game.phase = "playing";
+        menu.hidden = true;
+        pausePanel.hidden = true;
+        gameHud.hidden = false;
+        canvas.focus();
       }
 
       function createPart(laneIndex, now) {
@@ -1401,6 +1509,7 @@
         showGameNotification("MISPOSITIONED", `Station ${game.stations[active.lane.stationIndex].label} required · 5s penalty`, "incorrect-measurement");
         emitParticles(game.stations[active.lane.stationIndex].x, game.stations[active.lane.stationIndex].y, "#ed8c78", 12, 72);
         playSortFeedback("mistake");
+        if (game.sortMistakes >= FAILURE_LIMIT) failLevel("failure-limit");
       }
 
       function submitSort(choice) {
@@ -1534,12 +1643,16 @@
         part.departingAt = performance.now();
         game.activePartId = null;
         playSortFeedback(grade);
+        if (game.sortMistakes >= FAILURE_LIMIT) {
+          failLevel("failure-limit");
+          return;
+        }
         if (game.levelSorted >= currentLevel().quota
           && (game.level !== 2 || game.multiNodeChains >= 1)) completeLevel();
       }
 
       function getStormStates(time) {
-        if (game.level !== 2 || game.phase !== "playing") return [];
+        if (game.level !== 2 || !["playing", "paused"].includes(game.phase)) return [];
         const cycleTime = Math.max(0, time - game.stormEpoch) % STORM_CYCLE_MS;
         if (cycleTime < STORM_WARNING_MS) {
           return STORM_PATHS.map((path, index) => ({
@@ -1781,7 +1894,7 @@
         }
         setTextContent(acceptedParts, String(game.acceptedParts));
         setTextContent(rejectedParts, String(game.rejectedParts));
-        setTextContent(sortMistakes, String(game.sortMistakes));
+        setTextContent(sortMistakes, `${game.sortMistakes} / ${FAILURE_LIMIT}`);
         const positionPenaltyActive = Boolean(active && active.part.positionPenaltyUntil > time);
         acceptButton.disabled = !active || stormBlocked || positionPenaltyActive;
         rejectButton.disabled = !active || stormBlocked || positionPenaltyActive;
@@ -1812,40 +1925,48 @@
 
       function syncTimerDisplay(time) {
         const level = currentLevel();
-        const remaining = game.phase === "playing"
-          ? Math.max(0, game.timerDeadline - time)
-          : game.phase === "complete"
-            ? Math.max(0, game.timerDeadline - time)
-            : game.phase === "failed" ? 0 : level.timeMs;
+        const displayTime = game.phase === "playing" ? Math.max(time, performance.now()) : time;
+        const remaining = game.phase === "playing" || game.phase === "paused"
+          ? Math.max(0, game.timerDeadline - (game.phase === "paused" ? game.pausedAt : displayTime))
+          : game.phase === "complete" || game.phase === "victory"
+            ? Math.max(0, game.timerDeadline - displayTime)
+            : game.phase === "game-over" ? 0 : level.timeMs;
         setTextContent(timerValue, formatTimer(remaining));
-        setTextContent(timerBonus, time < game.timerBonusUntil ? `+${game.timerBonusSeconds.toFixed(1)}s` : "");
+        setTextContent(timerBonus, displayTime < game.timerBonusUntil ? `+${game.timerBonusSeconds.toFixed(1)}s` : "");
         timerRow.classList.toggle("urgent", game.phase === "playing" && remaining <= 15_000);
-        timerRow.classList.toggle("boost", game.phase === "playing" && time < game.timerBoostUntil);
+        timerRow.classList.toggle("boost", game.phase === "playing" && displayTime < game.timerBoostUntil);
       }
 
-      function failLevel() {
+      function failLevel(reason = "timer") {
         if (game.phase !== "playing") return;
         const level = currentLevel();
         clearGameNotifications();
         emitParticles(RIG.x, RIG.y, "#ed8c78", 34, 138);
         playFailureSound();
-        game.phase = "failed";
+        game.phase = "game-over";
+        game.failureReason = reason;
         game.activePartId = null;
         game.dragMode = null;
         menu.hidden = false;
         titlePanel.hidden = true;
         instructionsPanel.hidden = true;
         completionPanel.hidden = true;
+        victoryPanel.hidden = true;
+        pausePanel.hidden = true;
         failurePanel.hidden = false;
         gameHud.hidden = true;
         jawReadout.hidden = true;
+        failureKicker.textContent = reason === "failure-limit"
+          ? "Failure Limit Reached"
+          : "Countdown Expired";
         const unfinishedObjectives = [];
         if (game.levelSorted < level.quota) unfinishedObjectives.push(`${level.quota}-sort quota`);
         if (game.level === 2 && game.multiNodeChains < 1) unfinishedObjectives.push("required three-node chain");
-        setTextContent(failureDescription,
-          `The timer expired before completing the ${unfinishedObjectives.join(" and ")}.`);
+        setTextContent(failureDescription, reason === "failure-limit"
+          ? `Three sorting or positioning failures end the survey. You reached ${game.sortMistakes} / ${FAILURE_LIMIT} failures before completing the ${unfinishedObjectives.join(" and ")}.`
+          : `The countdown expired before completing the ${unfinishedObjectives.join(" and ")}.`);
         setTextContent(finalScore,
-          `${game.levelSorted} / ${level.quota} SORTED · SCORE ${game.score} · ACCURACY ${levelAccuracy()}%`);
+          `${game.levelSorted} / ${level.quota} SORTED · SCORE ${game.score} · ACCURACY ${levelAccuracy()}% · FAILURES ${game.sortMistakes}/${FAILURE_LIMIT}`);
         acceptButton.disabled = true;
         rejectButton.disabled = true;
         retryButton.focus();
@@ -1854,32 +1975,37 @@
       function completeLevel() {
         if (game.phase !== "playing") return;
         const level = currentLevel();
-        game.phase = "complete";
+        const finalLevel = game.level === 2;
+        game.phase = finalLevel ? "victory" : "complete";
         game.activePartId = null;
         game.dragMode = null;
         menu.hidden = false;
         titlePanel.hidden = true;
         instructionsPanel.hidden = true;
         failurePanel.hidden = true;
-        completionPanel.hidden = false;
+        pausePanel.hidden = true;
+        completionPanel.hidden = finalLevel;
+        victoryPanel.hidden = !finalLevel;
         gameHud.hidden = true;
         jawReadout.hidden = true;
-        completionKicker.textContent = game.level === 1
-          ? "Hydrographic Survey · Station A"
-          : "Hydrographic Survey · Open Chart";
-        completionTitle.textContent = `Level ${game.level} Complete`;
-        completionDescription.textContent = game.level === 2
-          ? `You completed the ${level.quota}-sort quota and required three-node combo chain with ${levelAccuracy()}% accuracy.`
-          : `You completed the ${level.quota}-sort quota with ${levelAccuracy()}% accuracy.`;
-        setTextContent(completionSummary,
-          game.level === 2
-            ? `SCORE ${game.score} · ACCURACY ${levelAccuracy()}% · COMBO RECORD ${game.highestCombo} · 3-NODE CHAINS ${game.multiNodeChains} · BEST PERFECT RUN ${game.bestPerfectStreak}`
-            : `SCORE ${game.score} · ACCURACY ${levelAccuracy()}% · COMBO RECORD ${game.highestCombo}`);
-        continueButton.hidden = game.level !== 1;
-        replayButton.textContent = game.level === 1 ? "Replay Level 1" : "Replay from Level 1";
+        if (finalLevel) {
+          setTextContent(victorySummary,
+            `FINAL SCORE ${game.score} · LEVEL 2 ACCURACY ${levelAccuracy()}% · COMBO RECORD ${game.highestCombo} · PERFECT PASSES ${game.perfectPasses} · 3-NODE CHAINS ${game.multiNodeChains}`);
+        } else {
+          completionKicker.textContent = "Hydrographic Survey · Station A";
+          completionTitle.textContent = "Level 1 Complete";
+          completionDescription.textContent =
+            `You completed the ${level.quota}-sort quota with ${levelAccuracy()}% accuracy.`;
+          setTextContent(completionSummary,
+            `SCORE ${game.score} · ACCURACY ${levelAccuracy()}% · COMBO RECORD ${game.highestCombo}`);
+        }
+        continueButton.hidden = finalLevel;
+        replayButton.textContent = "Replay Level 1";
         acceptButton.disabled = true;
         rejectButton.disabled = true;
-        (game.level === 1 ? continueButton : replayButton).focus();
+        (finalLevel
+          ? document.querySelector("#victory-restart-button")
+          : continueButton).focus();
       }
 
       function levelAccuracy() {
@@ -1896,9 +2022,13 @@
         clearGameNotifications();
         prepareGameAudio();
         game.phase = "playing";
+        game.pausedAt = 0;
+        game.failureReason = null;
         gameHud.classList.toggle("level-two", game.level === 2);
         menu.hidden = true;
         completionPanel.hidden = true;
+        victoryPanel.hidden = true;
+        pausePanel.hidden = true;
         failurePanel.hidden = true;
         gameHud.hidden = false;
         jawReadout.hidden = true;
@@ -1925,8 +2055,14 @@
       }
 
       function continueToLevelTwo() {
+        if (game.phase !== "complete" || game.level !== 1) return;
         game.level = 2;
         startGame(false);
+      }
+
+      function restartAndPlay() {
+        restartGame();
+        startGame();
       }
 
       function restartGame() {
@@ -1939,6 +2075,8 @@
           "A calm chart sector with Station A and one predictable inbound lane for a five-sort tutorial.");
         game.heading = 28;
         game.targetHeading = 28;
+        game.elapsed = 0;
+        game.previousFrame = 0;
         game.selectedTarget = null;
         game.selectionPinned = false;
         game.jawLeft = -70;
@@ -1951,10 +2089,14 @@
         game.dragOffsetY = 0;
         game.jawFeedbackUntil = 0;
         game.jawFeedbackActive = false;
+        game.lastJawSoundAt = -Infinity;
+        game.lastCompassSoundAt = -Infinity;
+        game.lastAdjustmentEffectAt = -Infinity;
+        game.particles = [];
         jawReadout.classList.remove("changed");
         jawReadout.textContent = "OPENING 50.0 mm";
-        game.lastAnnouncedWidth = 50;
         game.lastAnnouncement = -Infinity;
+        game.lastAnnouncedWidth = 50;
         document.querySelector("#measurement-announcement").textContent = "";
         document.querySelector("#part-announcement").textContent = "";
         game.stations[0].reading = formatBearing(targetBearing("station", 0));
@@ -1981,10 +2123,15 @@
         game.acceptedParts = 0;
         game.rejectedParts = 0;
         game.timerDeadline = 0;
+        game.stormEpoch = 0;
+        game.stormNotificationCycle = -1;
         game.timerBonusUntil = 0;
         game.timerBoostUntil = 0;
         game.timerBonusSeconds = 0;
+        game.pausedAt = 0;
+        game.failureReason = null;
         setTextContent(completionSummary, "");
+        setTextContent(victorySummary, "");
         game.lanes.forEach((lane) => {
           lane.part = null;
           lane.nextSpawnAt = 0;
@@ -2718,40 +2865,44 @@
         const level = currentLevel();
         const delta = game.previousFrame ? Math.min(time - game.previousFrame, 50) : 16;
         game.previousFrame = time;
-        const jawEase = 1 - Math.exp(-delta / 75);
-        const headingEase = 1 - Math.exp(-delta / 90);
-        game.jawLeft += (game.targetJawLeft - game.jawLeft) * jawEase;
-        game.jawRight += (game.targetJawRight - game.jawRight) * jawEase;
-        const headingDelta = ((game.targetHeading - game.heading + 540) % 360) - 180;
-        game.heading = (game.heading + headingDelta * headingEase + 360) % 360;
-        updateSelectedTarget();
-        updateLevelTimer(time);
-        updatePartFlow(time, delta);
-        syncTimerDisplay(time);
-        syncSortingControls(time);
+        const paused = game.phase === "paused";
+        const simulationTime = paused ? game.pausedAt : time;
+        if (!paused) {
+          const jawEase = 1 - Math.exp(-delta / 75);
+          const headingEase = 1 - Math.exp(-delta / 90);
+          game.jawLeft += (game.targetJawLeft - game.jawLeft) * jawEase;
+          game.jawRight += (game.targetJawRight - game.jawRight) * jawEase;
+          const headingDelta = ((game.targetHeading - game.heading + 540) % 360) - 180;
+          game.heading = (game.heading + headingDelta * headingEase + 360) % 360;
+          updateSelectedTarget();
+          updateLevelTimer(time);
+          updatePartFlow(time, delta);
+        }
+        syncTimerDisplay(simulationTime);
+        syncSortingControls(simulationTime);
 
-        const feedbackActive = time < game.jawFeedbackUntil;
+        const feedbackActive = simulationTime < game.jawFeedbackUntil;
         if (feedbackActive !== game.jawFeedbackActive) {
           game.jawFeedbackActive = feedbackActive;
           jawReadout.classList.toggle("changed", feedbackActive);
         }
 
         positionJawReadout();
-        game.elapsed = time;
+        game.elapsed = simulationTime;
         context.clearRect(0, 0, WIDTH, HEIGHT);
-        drawBackground(time);
-        drawStorm(time);
-        drawParticles(delta);
-        drawHeader(time);
-        drawPartRoutes(time);
+        drawBackground(simulationTime);
+        drawStorm(simulationTime);
+        drawParticles(paused ? 0 : delta);
+        drawHeader(simulationTime);
+        drawPartRoutes(simulationTime);
         game.stations.slice(0, level.stationCount).forEach((station, index) => {
           const selected = game.selectedTarget?.type === "station" && game.selectedTarget.index === index;
-          const blocked = stationRouteBlocked(index, time);
-          drawBearing(station, RIG, blocked ? "ROUTE BLOCKED" : station.reading, selected || game.level === 1, blocked, time);
-          drawStation(station, index, time);
+          const blocked = stationRouteBlocked(index, simulationTime);
+          drawBearing(station, RIG, blocked ? "ROUTE BLOCKED" : station.reading, selected || game.level === 1, blocked, simulationTime);
+          drawStation(station, index, simulationTime);
         });
         drawParts();
-        drawCaliper(time);
+        drawCaliper(simulationTime);
         drawLanes();
         drawScale();
         requestAnimationFrame(render);
@@ -2982,6 +3133,17 @@
         }
       });
 
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        if (game.phase === "playing") {
+          event.preventDefault();
+          pauseGame();
+        } else if (game.phase === "paused") {
+          event.preventDefault();
+          resumeGame();
+        }
+      });
+
       document.querySelector("#start-button").addEventListener("click", () => startGame());
       document.querySelector("#instructions-button").addEventListener("click", () => {
         titlePanel.hidden = true;
@@ -2993,18 +3155,18 @@
         titlePanel.hidden = false;
         document.querySelector("#instructions-button").focus();
       });
-      document.querySelector("#game-restart-button").addEventListener("click", restartGame);
+      document.querySelector("#pause-button").addEventListener("click", pauseGame);
+      document.querySelector("#game-restart-button").addEventListener("click", restartAndPlay);
+      document.querySelector("#pause-restart-button").addEventListener("click", restartAndPlay);
+      document.querySelector("#pause-main-menu-button").addEventListener("click", restartGame);
+      resumeButton.addEventListener("click", resumeGame);
       continueButton.addEventListener("click", continueToLevelTwo);
-      retryButton.addEventListener("click", () => {
-        const retryLevel = game.level;
-        restartGame();
-        game.level = retryLevel;
-        startGame();
-      });
-      replayButton.addEventListener("click", () => {
-        restartGame();
-        startGame();
-      });
+      retryButton.addEventListener("click", restartAndPlay);
+      replayButton.addEventListener("click", restartAndPlay);
+      document.querySelector("#completion-main-menu-button").addEventListener("click", restartGame);
+      document.querySelector("#failure-main-menu-button").addEventListener("click", restartGame);
+      document.querySelector("#victory-restart-button").addEventListener("click", restartAndPlay);
+      document.querySelector("#victory-main-menu-button").addEventListener("click", restartGame);
       acceptButton.addEventListener("click", () => {
         submitSort("accept");
         if (game.phase === "playing") canvas.focus();
