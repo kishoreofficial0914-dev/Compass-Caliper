@@ -234,14 +234,21 @@
       justify-items: start;
       gap: 4px;
       width: min(240px, 30%);
-      max-height: 94%;
+      max-height: 97%;
       overflow-y: auto;
+      overflow-x: hidden;
     }
 
     .game-hud .menu-button {
       min-height: 28px;
       padding: 5px 10px;
       font-size: 8px;
+    }
+
+    .game-hud.level-two {
+      right: auto;
+      left: 1%;
+      width: min(220px, 18%);
     }
 
     .sort-panel {
@@ -310,6 +317,7 @@
     }
 
     .lesson-progress strong { color: #f0d58e; }
+    .lesson-guide.reduced .lesson-instruction { display: none; }
 
     .timer-row {
       display: flex;
@@ -363,6 +371,7 @@
       color: #e0d4ad;
       font-size: 9px;
       letter-spacing: .06em;
+      overflow-wrap: anywhere;
     }
 
     .sort-status {
@@ -370,7 +379,17 @@
       color: #b2c2b5;
       font-size: 8px;
       line-height: 1.45;
+      overflow-wrap: anywhere;
     }
+
+    .sort-status.assisted {
+      padding: 3px 4px;
+      border-left: 2px solid rgba(120, 196, 178, .75);
+      background: rgba(120, 196, 178, .07);
+    }
+
+    .sort-status.measurement-ready { color: #78c4b2; }
+    .sort-status.measurement-adjust { color: #f0d58e; }
 
     .sort-status.perfect { color: #f0d58e; }
     .sort-status.clean { color: #78c4b2; }
@@ -559,18 +578,19 @@
           </div>
         </section>
         <section id="completion-panel" class="menu-panel instructions-panel" aria-labelledby="completion-title" hidden>
-          <div class="menu-kicker">Hydrographic Survey · Station A</div>
-          <h2 id="completion-title">First Survey Complete</h2>
-          <p class="menu-description">You completed the five-sort exercise and calibrated the compass and vernier.</p>
+          <div id="completion-kicker" class="menu-kicker">Hydrographic Survey · Station A</div>
+          <h2 id="completion-title">Level Complete</h2>
+          <p id="completion-description" class="menu-description">You completed the required sorting quota.</p>
           <p id="completion-summary" class="menu-meta"></p>
           <div class="menu-buttons">
-            <button id="replay-button" class="menu-button primary" type="button">Replay Level 1</button>
+            <button id="continue-button" class="menu-button primary" type="button">Continue to Level 2</button>
+            <button id="replay-button" class="menu-button" type="button">Replay Level 1</button>
           </div>
         </section>
         <section id="failure-panel" class="menu-panel instructions-panel" aria-labelledby="failure-title" hidden>
           <div class="menu-kicker">Calm Waters · Time Expired</div>
           <h2 id="failure-title">Survey Paused</h2>
-          <p class="menu-description">The timer expired before the five-sort quota was complete. Restart the first survey when you're ready.</p>
+          <p id="failure-description" class="menu-description">The timer expired before the sorting quota was complete.</p>
           <p id="final-score" class="menu-meta"></p>
           <div class="menu-buttons">
             <button id="retry-button" class="menu-button primary" type="button">Retry Survey</button>
@@ -579,7 +599,7 @@
       </section>
       <div id="game-hud" class="game-hud" aria-label="Part sorting controls" hidden>
         <section class="lesson-guide" aria-label="Guided lesson">
-          <div class="lesson-heading">Level 1 · Calm Waters</div>
+          <div id="lesson-heading" class="lesson-heading">Level 1 · Calm Waters</div>
           <div id="lesson-instruction" class="lesson-instruction" aria-live="polite" aria-atomic="true"></div>
           <div class="lesson-progress">
             <span>Correct sorts</span>
@@ -629,7 +649,7 @@
     Incoming parts display an identification number, measured width, and target tolerance range.
     When a part reaches the station, match the vernier opening to its width. An exact measurement is perfect; a correct in-range accept or out-of-range reject is clean; a measurement or sorting decision that misclassifies the part is a mistake.
     Correct consecutive sorts increase the combo multiplier, perfect passes earn bonus points, and mistakes reset the combo. The HUD shows score, highest combo, perfect passes, accepts, and rejects.
-    Level 1 takes place in calm waters with one station and one inbound lane. Complete five correct sorts within three minutes; correct sorts extend the timer.
+    Level 1 takes place in calm waters with one station and one inbound lane. Complete five correct sorts within three minutes; correct sorts extend the timer. Continuing unlocks Level 2 with three active stations and lanes.
   </p>
   <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
   <p id="part-announcement" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
@@ -644,6 +664,7 @@
 
       const game = {
         phase: "ready",
+        level: 1,
         elapsed: 0,
         heading: 28,
         targetHeading: 28,
@@ -663,6 +684,7 @@
         partCount: 0,
         partSequence: 0,
         levelSorted: 0,
+        levelAttempts: 0,
         activePartId: null,
         sortFeedback: null,
         sortMistakes: 0,
@@ -709,8 +731,24 @@
         timeMs: 180_000,
         stationCount: 1,
         laneCount: 1,
-        travelDurationMs: 9000,
-        respawnDelayMs: 1800
+        baseTravelDurationMs: 9000,
+        travelReductionMs: 650,
+        minTravelDurationMs: 6000,
+        baseRespawnDelayMs: 1800,
+        respawnReductionMs: 300,
+        minRespawnDelayMs: 600
+      };
+      const LEVEL_TWO = {
+        quota: 8,
+        timeMs: 150_000,
+        stationCount: 3,
+        laneCount: 3,
+        baseTravelDurationMs: 7200,
+        travelReductionMs: 300,
+        minTravelDurationMs: 5400,
+        baseRespawnDelayMs: 1300,
+        respawnReductionMs: 120,
+        minRespawnDelayMs: 500
       };
       const PART_TYPES = [
         { name: "HEX BOLT", shape: "bolt", color: "#d8b66e" },
@@ -722,10 +760,10 @@
       ];
       const LEVEL_ONE_PARTS = [
         { width: 48, targetMin: 47.6, targetMax: 48.4 },
-        { width: 50, targetMin: 49.6, targetMax: 50.4 },
-        { width: 45, targetMin: 44.6, targetMax: 45.4 },
-        { width: 52, targetMin: 51.6, targetMax: 52.4 },
-        { width: 46, targetMin: 48.6, targetMax: 49.4 }
+        { width: 49, targetMin: 48.6, targetMax: 49.4 },
+        { width: 46, targetMin: 45.6, targetMax: 46.4 },
+        { width: 53, targetMin: 52.6, targetMax: 53.4 },
+        { width: 42, targetMin: 45.6, targetMax: 46.4 }
       ];
       const PART_ROUTES = [
         { start: { x: 280, y: 548 }, control: { x: 115, y: 448 }, end: { x: 333, y: 300 } },
@@ -734,9 +772,14 @@
       ];
 
       const menu = document.querySelector("#main-menu");
+      const sceneDescription = document.querySelector("#scene-description");
       const titlePanel = document.querySelector("#title-panel");
       const instructionsPanel = document.querySelector("#instructions-panel");
       const completionPanel = document.querySelector("#completion-panel");
+      const completionKicker = document.querySelector("#completion-kicker");
+      const completionTitle = document.querySelector("#completion-title");
+      const completionDescription = document.querySelector("#completion-description");
+      const failureDescription = document.querySelector("#failure-description");
       const failurePanel = document.querySelector("#failure-panel");
       const gameHud = document.querySelector("#game-hud");
       const jawReadout = document.querySelector("#jaw-readout");
@@ -747,6 +790,9 @@
       const retryButton = document.querySelector("#retry-button");
       const replayButton = document.querySelector("#replay-button");
       const completionSummary = document.querySelector("#completion-summary");
+      const continueButton = document.querySelector("#continue-button");
+      const lessonHeading = document.querySelector("#lesson-heading");
+      const lessonGuide = document.querySelector(".lesson-guide");
       const lessonInstruction = document.querySelector("#lesson-instruction");
       const levelProgress = document.querySelector("#level-progress");
       const sortActivePart = document.querySelector("#sort-active-part");
@@ -760,6 +806,10 @@
       const sortMistakes = document.querySelector("#sort-mistakes");
       const acceptButton = document.querySelector("#accept-button");
       const rejectButton = document.querySelector("#reject-button");
+
+      function currentLevel() {
+        return game.level === 1 ? LEVEL_ONE : LEVEL_TWO;
+      }
 
       function showTitleMenu() {
         menu.hidden = false;
@@ -776,7 +826,31 @@
         game.partCount += 1;
         game.partSequence += 1;
         const kind = PART_TYPES[(game.partSequence - 1) % PART_TYPES.length];
-        const specification = LEVEL_ONE_PARTS[(game.partSequence - 1) % LEVEL_ONE_PARTS.length];
+        const level = currentLevel();
+        const progress = Math.min(game.levelSorted, level.quota - 1);
+        const travelDurationMs = Math.max(
+          level.minTravelDurationMs,
+          level.baseTravelDurationMs - progress * level.travelReductionMs
+        );
+        let specification;
+        if (game.level === 1) {
+          specification = LEVEL_ONE_PARTS[Math.min(game.levelSorted, LEVEL_ONE_PARTS.length - 1)];
+        } else {
+          const variety = Math.min(1, (game.partCount - 1) / 18);
+          const minimumWidth = 30 - variety * 14;
+          const maximumWidth = 50 + variety * 30;
+          const nominalWidth = minimumWidth + Math.random() * (maximumWidth - minimumWidth);
+          const tolerance = .25 + Math.random() * (.35 + variety * .75);
+          const actualOffset = Math.random() < .72
+            ? (Math.random() * 2 - 1) * tolerance * .8
+            : (Math.random() < .5 ? -1 : 1) * (tolerance + .05 + Math.random() * (.5 + variety * 1.4));
+          const roundWidth = (value) => Math.round(value * 10) / 10;
+          specification = {
+            width: roundWidth(Math.max(16, Math.min(80, nominalWidth + actualOffset))),
+            targetMin: roundWidth(nominalWidth - tolerance),
+            targetMax: roundWidth(nominalWidth + tolerance)
+          };
+        }
         return {
           id: game.partSequence,
           name: kind.name,
@@ -785,7 +859,8 @@
           width: specification.width,
           targetMin: specification.targetMin,
           targetMax: specification.targetMax,
-          rotation: 0,
+          rotation: game.level === 1 ? 0 : (Math.random() - .5) * .35,
+          travelDurationMs,
           progress: 0,
           state: "queued",
           launchAt: now + laneIndex * 1300,
@@ -794,21 +869,25 @@
         };
       }
 
-      function startPartGenerator(now) {
+      function startPartGenerator(now, resetRun = true) {
+        const level = currentLevel();
         game.partCount = 0;
         game.partSequence = 0;
         game.levelSorted = 0;
+        game.levelAttempts = 0;
         game.activePartId = null;
         game.sortFeedback = null;
-        game.sortMistakes = 0;
-        game.score = 0;
-        game.combo = 0;
-        game.highestCombo = 0;
-        game.perfectPasses = 0;
-        game.acceptedParts = 0;
-        game.rejectedParts = 0;
+        if (resetRun) {
+          game.sortMistakes = 0;
+          game.score = 0;
+          game.combo = 0;
+          game.highestCombo = 0;
+          game.perfectPasses = 0;
+          game.acceptedParts = 0;
+          game.rejectedParts = 0;
+        }
         game.lanes.forEach((lane, index) => {
-          lane.part = index < LEVEL_ONE.laneCount ? createPart(index, now) : null;
+          lane.part = index < level.laneCount ? createPart(index, now) : null;
           lane.nextSpawnAt = Infinity;
         });
       }
@@ -863,15 +942,16 @@
 
       function submitSort(choice) {
         if (game.phase !== "playing") return;
-        if (!isStationAimed()) return;
         if (performance.now() >= game.timerDeadline) {
           failLevel();
           return;
         }
         const active = getActivePart();
         if (!active) return;
+        if (!isStationAimed(active.lane.stationIndex)) return;
 
         const { part } = active;
+        game.levelAttempts += 1;
         const reading = Math.round(((game.targetJawRight - game.targetJawLeft) / JAW_UNIT) * 10) / 10;
         const difference = reading - part.width;
         const exactMatch = Math.abs(difference) <= .050001;
@@ -925,21 +1005,32 @@
         part.departingAt = performance.now();
         game.activePartId = null;
         playSortFeedback(grade !== "mistake");
-        if (game.levelSorted >= LEVEL_ONE.quota) completeLevel();
+        if (game.levelSorted >= currentLevel().quota) completeLevel();
       }
 
-      function isStationAimed() {
+      function isStationAimed(stationIndex = 0) {
         return Math.abs(bearingDifference(
           game.heading,
-          targetBearing("station", 0)
+          targetBearing("station", stationIndex)
         )) <= 5;
       }
 
       function updateLessonGuide(active) {
-        const stationAimed = isStationAimed();
+        const level = currentLevel();
+        const stationIndex = active ? active.lane.stationIndex : 0;
+        const stationAimed = isStationAimed(stationIndex);
+        const reduced = game.level > 1 || game.levelSorted >= 3;
+        lessonHeading.textContent = game.level === 1 ? "Level 1 · Calm Waters" : "Level 2 · Open Chart";
+        lessonGuide.classList.toggle("reduced", reduced);
         let instruction;
-        if (!stationAimed) {
+        if (game.level > 1) {
+          instruction = "Use the printed part widths and tolerance bands across all three lanes.";
+        } else if (game.levelSorted >= 3) {
+          instruction = "Assistance reduced. Use the live chart readings to finish the quota.";
+        } else if (!stationAimed) {
           instruction = "STEP 1 · Aim the azimuth needle at Station A. Click the station or use the arrow keys; sorting unlocks when the bearing lines up.";
+        } else if (game.levelSorted > 0) {
+          instruction = "Good work. Compare the jaw opening with each target band; ACCEPT in-range parts and REJECT out-of-range parts.";
         } else if (!active) {
           instruction = "STEP 2 · Follow the single inbound lane. Match the jaws to the part width with A/D (0.1 mm), Shift+A/D (1 mm), or drag a jaw.";
         } else {
@@ -958,20 +1049,24 @@
           }
         }
         setTextContent(lessonInstruction, instruction);
-        setTextContent(levelProgress, `${game.levelSorted} / ${LEVEL_ONE.quota}`);
+        setTextContent(levelProgress, `${game.levelSorted} / ${level.quota}`);
       }
 
       function syncSortingControls(time) {
         const active = game.phase === "playing" ? getActivePart() : null;
-        const stationAimed = isStationAimed();
+        const stationIndex = active ? active.lane.stationIndex : 0;
+        const stationAimed = isStationAimed(stationIndex);
         const feedback = game.sortFeedback && time < game.sortFeedback.expiresAt
           ? game.sortFeedback
           : null;
+        const showMeasurementAid = game.level === 1 && game.levelSorted < 3 && !feedback;
         const sortPanel = document.querySelector(".sort-panel");
         ["perfect", "clean", "mistake"].forEach((grade) => {
           sortPanel.classList.toggle(grade, Boolean(feedback && feedback.grade === grade));
           sortStatus.classList.toggle(grade, Boolean(feedback && feedback.grade === grade));
         });
+        sortStatus.classList.toggle("assisted", showMeasurementAid);
+        sortStatus.classList.remove("measurement-ready", "measurement-adjust");
 
         if (feedback) {
           setTextContent(sortActivePart, `RESULT · #${String(feedback.id).padStart(4, "0")}`);
@@ -979,14 +1074,26 @@
         } else if (active) {
           const station = game.stations[active.lane.stationIndex];
           setTextContent(sortActivePart, `#${String(active.part.id).padStart(4, "0")} · STATION ${station.label}`);
+          const reading = (game.targetJawRight - game.targetJawLeft) / JAW_UNIT;
+          const readingWithinTolerance = reading >= active.part.targetMin && reading <= active.part.targetMax;
           const partWithinTolerance = active.part.width >= active.part.targetMin
             && active.part.width <= active.part.targetMax;
-          setTextContent(sortStatus, stationAimed
-            ? `Part ${active.part.width.toFixed(1)} mm · ${active.part.targetMin.toFixed(1)}–${active.part.targetMax.toFixed(1)} mm. ${partWithinTolerance ? "ACCEPT" : "REJECT"} when measured.`
-            : "Aim the needle at Station A to unlock sorting.");
+          const measurementClassifies = readingWithinTolerance === partWithinTolerance;
+          sortStatus.classList.toggle("measurement-ready", showMeasurementAid && measurementClassifies);
+          sortStatus.classList.toggle("measurement-adjust", showMeasurementAid && !measurementClassifies);
+          const choice = partWithinTolerance ? "ACCEPT" : "REJECT";
+          setTextContent(sortStatus, !stationAimed
+            ? `Aim the needle at Station ${station.label} to unlock sorting.`
+            : showMeasurementAid
+              ? `PART ${active.part.width.toFixed(1)} mm · JAWS ${reading.toFixed(1)} mm · BAND ${active.part.targetMin.toFixed(1)}–${active.part.targetMax.toFixed(1)} · ${measurementClassifies ? "READY" : "ADJUST"} / ${choice}`
+              : `Part ${active.part.width.toFixed(1)} mm · band ${active.part.targetMin.toFixed(1)}–${active.part.targetMax.toFixed(1)} mm · ${choice}.`);
         } else {
           setTextContent(sortActivePart, "WAITING FOR PART");
-          setTextContent(sortStatus, "One predictable part is traveling to Station A.");
+          const incoming = game.lanes.slice(0, currentLevel().laneCount)
+            .find((lane) => lane.part && lane.part.state !== "departing");
+          setTextContent(sortStatus, showMeasurementAid && incoming
+            ? `NEXT ${incoming.part.width.toFixed(1)} mm · BAND ${incoming.part.targetMin.toFixed(1)}–${incoming.part.targetMax.toFixed(1)} · JAWS ${((game.targetJawRight - game.targetJawLeft) / JAW_UNIT).toFixed(1)} mm`
+            : "Parts are moving toward the active station.");
         }
         updateLessonGuide(active);
         setTextContent(currentScore, String(game.score));
@@ -1019,15 +1126,19 @@
         if (time >= game.timerDeadline) failLevel();
       }
 
+      function formatTimer(milliseconds) {
+        const totalSeconds = Math.ceil(Math.max(0, milliseconds) / 1000);
+        return `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
+      }
+
       function syncTimerDisplay(time) {
+        const level = currentLevel();
         const remaining = game.phase === "playing"
           ? Math.max(0, game.timerDeadline - time)
           : game.phase === "complete"
             ? Math.max(0, game.timerDeadline - time)
-            : game.phase === "failed" ? 0 : LEVEL_ONE.timeMs;
-        const totalSeconds = Math.ceil(remaining / 1000);
-        const display = `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
-        setTextContent(timerValue, display);
+            : game.phase === "failed" ? 0 : level.timeMs;
+        setTextContent(timerValue, formatTimer(remaining));
         setTextContent(timerBonus, time < game.timerBonusUntil ? `+${game.timerBonusSeconds.toFixed(1)}s` : "");
         timerRow.classList.toggle("urgent", game.phase === "playing" && remaining <= 15_000);
         timerRow.classList.toggle("boost", game.phase === "playing" && time < game.timerBoostUntil);
@@ -1035,6 +1146,7 @@
 
       function failLevel() {
         if (game.phase !== "playing") return;
+        const level = currentLevel();
         game.phase = "failed";
         game.activePartId = null;
         game.dragMode = null;
@@ -1045,8 +1157,10 @@
         failurePanel.hidden = false;
         gameHud.hidden = true;
         jawReadout.hidden = true;
+        setTextContent(failureDescription,
+          `The timer expired before the ${level.quota}-sort quota was complete.`);
         setTextContent(finalScore,
-          `${game.levelSorted} / ${LEVEL_ONE.quota} SORTED · SCORE ${game.score} · BEST COMBO ${game.highestCombo}`);
+          `${game.levelSorted} / ${level.quota} SORTED · SCORE ${game.score} · ACCURACY ${levelAccuracy()}%`);
         acceptButton.disabled = true;
         rejectButton.disabled = true;
         retryButton.focus();
@@ -1054,6 +1168,7 @@
 
       function completeLevel() {
         if (game.phase !== "playing") return;
+        const level = currentLevel();
         game.phase = "complete";
         game.activePartId = null;
         game.dragMode = null;
@@ -1064,38 +1179,68 @@
         completionPanel.hidden = false;
         gameHud.hidden = true;
         jawReadout.hidden = true;
+        completionKicker.textContent = game.level === 1
+          ? "Hydrographic Survey · Station A"
+          : "Hydrographic Survey · Open Chart";
+        completionTitle.textContent = `Level ${game.level} Complete`;
+        completionDescription.textContent = `You completed the ${level.quota}-sort quota with ${levelAccuracy()}% accuracy.`;
         setTextContent(completionSummary,
-          `${game.levelSorted} CORRECT SORTS · SCORE ${game.score} · BEST COMBO ${game.highestCombo}`);
+          `SCORE ${game.score} · ACCURACY ${levelAccuracy()}% · COMBO RECORD ${game.highestCombo}`);
+        continueButton.hidden = game.level !== 1;
+        replayButton.textContent = game.level === 1 ? "Replay Level 1" : "Replay from Level 1";
         acceptButton.disabled = true;
         rejectButton.disabled = true;
-        replayButton.focus();
+        (game.level === 1 ? continueButton : replayButton).focus();
+      }
+
+      function levelAccuracy() {
+        return game.levelAttempts ? Math.round(game.levelSorted / game.levelAttempts * 100) : 0;
       }
 
       function setTextContent(element, value) {
         if (element.textContent !== value) element.textContent = value;
       }
 
-      function startGame() {
+      function startGame(resetRun = true) {
         const now = performance.now();
+        const level = currentLevel();
         game.phase = "playing";
+        gameHud.classList.toggle("level-two", game.level === 2);
         menu.hidden = true;
         completionPanel.hidden = true;
         failurePanel.hidden = true;
         gameHud.hidden = false;
         jawReadout.hidden = false;
-        game.timerDeadline = now + LEVEL_ONE.timeMs;
+        game.timerDeadline = now + level.timeMs;
         game.timerBonusUntil = 0;
         game.timerBoostUntil = 0;
         game.timerBonusSeconds = 0;
         timerRow.classList.remove("urgent", "boost");
-        setTextContent(timerValue, "03:00");
+        setTextContent(timerValue, formatTimer(level.timeMs));
         setTextContent(timerBonus, "");
-        game.stations[0].reading = formatBearing(targetBearing("station", 0));
-        startPartGenerator(now);
+        setTextContent(sceneDescription, game.level === 1
+          ? "A calm chart sector with Station A and one predictable inbound lane for a five-sort tutorial."
+          : "An open chart with three measurement stations and three active inbound lanes carrying varied mechanical parts.");
+        game.stations.forEach((station, index) => {
+          station.state = index < level.stationCount ? "set" : "waiting";
+          station.reading = index < level.stationCount
+            ? formatBearing(targetBearing("station", index))
+            : "— — —";
+        });
+        startPartGenerator(now, resetRun);
         canvas.focus();
       }
 
+      function continueToLevelTwo() {
+        game.level = 2;
+        startGame(false);
+      }
+
       function restartGame() {
+        game.level = 1;
+        gameHud.classList.remove("level-two");
+        setTextContent(sceneDescription,
+          "A calm chart sector with Station A and one predictable inbound lane for a five-sort tutorial.");
         game.heading = 28;
         game.targetHeading = 28;
         game.selectedTarget = null;
@@ -1123,6 +1268,7 @@
         game.partCount = 0;
         game.partSequence = 0;
         game.levelSorted = 0;
+        game.levelAttempts = 0;
         game.activePartId = null;
         game.sortFeedback = null;
         game.sortMistakes = 0;
@@ -1205,11 +1351,13 @@
       }
 
       function drawHeader() {
+        const levelName = game.level === 1 ? "FIRST SURVEY  ·  CALM WATERS" : "SECOND SURVEY  ·  OPEN CHART";
+        const objective = game.level === 1 ? "STATION A" : "THREE STATIONS";
         text("COMPASS  /  CALIPER", 66, 64, 14, palette.ink, "left", 3);
-        text("FIRST SURVEY  ·  CALM WATERS", WIDTH - 66, 64, 11, palette.muted, "right", 1.8);
+        text(levelName, WIDTH - 66, 64, 11, palette.muted, "right", 1.8);
         line(66, 88, WIDTH - 66, 88, "rgba(216, 182, 110, .45)");
-        text("LEVEL 01  /  STATION A", 66, 113, 10, palette.gold, "left", 2.2);
-        text("FIVE CORRECT SORTS", WIDTH - 66, 113, 10, palette.muted, "right", 1.5);
+        text(`LEVEL 0${game.level}  /  ${objective}`, 66, 113, 10, palette.gold, "left", 2.2);
+        text(`${game.levelSorted} / ${currentLevel().quota} CORRECT SORTS`, WIDTH - 66, 113, 10, palette.muted, "right", 1.5);
       }
 
       function drawCompassRose(x, y, radius, time) {
@@ -1313,7 +1461,7 @@
       }
 
       function drawPartRoutes() {
-        PART_ROUTES.slice(0, LEVEL_ONE.laneCount).forEach((route) => {
+        PART_ROUTES.slice(0, currentLevel().laneCount).forEach((route) => {
           context.save();
           context.beginPath();
           context.moveTo(route.start.x, route.start.y);
@@ -1345,8 +1493,9 @@
 
       function updatePartFlow(time, delta) {
         if (game.phase !== "playing") return;
+        const level = currentLevel();
         if (game.sortFeedback && time >= game.sortFeedback.expiresAt) game.sortFeedback = null;
-        game.lanes.slice(0, LEVEL_ONE.laneCount).forEach((lane, index) => {
+        game.lanes.slice(0, level.laneCount).forEach((lane, index) => {
           const part = lane.part;
           if (!part) {
             if (time >= lane.nextSpawnAt) {
@@ -1363,14 +1512,18 @@
             announcePart(part, index);
           }
           if (part.state === "traveling") {
-            part.progress = Math.min(1, part.progress + delta / LEVEL_ONE.travelDurationMs);
+            part.progress = Math.min(1, part.progress + delta / part.travelDurationMs);
             if (part.progress >= 1) {
               part.state = "docked";
               part.dockedAt = time;
             }
           } else if (part.state === "departing" && time - part.departingAt >= 900) {
             lane.part = null;
-            lane.nextSpawnAt = time + LEVEL_ONE.respawnDelayMs;
+            const progress = Math.min(game.levelSorted, level.quota - 1);
+            lane.nextSpawnAt = time + Math.max(
+              level.minRespawnDelayMs,
+              level.baseRespawnDelayMs - progress * level.respawnReductionMs
+            );
           }
         });
         if (!game.activePartId && !game.sortFeedback) {
@@ -1476,7 +1629,7 @@
       }
 
       function drawParts() {
-        game.lanes.slice(0, LEVEL_ONE.laneCount).forEach((lane, index) => {
+        game.lanes.slice(0, currentLevel().laneCount).forEach((lane, index) => {
           const part = lane.part;
           if (!part) return;
           const route = PART_ROUTES[index];
@@ -1606,10 +1759,11 @@
 
       function drawLanes() {
         const y = 603;
+        const level = currentLevel();
         line(66, 550, WIDTH - 66, 550, "rgba(216, 182, 110, .36)");
-        text("SINGLE INBOUND LANE", 66, 573, 9, palette.gold, "left", 2);
-        text(`${game.levelSorted} / ${LEVEL_ONE.quota} SORTED`, WIDTH - 66, 573, 8, palette.muted, "right", 1);
-        game.lanes.slice(0, LEVEL_ONE.laneCount).forEach((lane, index) => {
+        text(level.laneCount === 1 ? "SINGLE INBOUND LANE" : "PARTS IN TRANSIT", 66, 573, 9, palette.gold, "left", 2);
+        text(`${game.levelSorted} / ${level.quota} SORTED`, WIDTH - 66, 573, 8, palette.muted, "right", 1);
+        game.lanes.slice(0, level.laneCount).forEach((lane, index) => {
           const x = lane.x;
           const selected = game.selectedTarget?.type === "lane" && game.selectedTarget.index === index;
           const part = lane.part;
@@ -1661,6 +1815,7 @@
       }
 
       function render(time) {
+        const level = currentLevel();
         const delta = game.previousFrame ? Math.min(time - game.previousFrame, 50) : 16;
         game.previousFrame = time;
         const jawEase = 1 - Math.exp(-delta / 75);
@@ -1686,8 +1841,11 @@
         drawBackground(time);
         drawHeader();
         drawPartRoutes();
-        drawBearing(game.stations[0], RIG, formatBearing(targetBearing("station", 0)), true);
-        drawStation(game.stations[0], 0);
+        game.stations.slice(0, level.stationCount).forEach((station, index) => {
+          const selected = game.selectedTarget?.type === "station" && game.selectedTarget.index === index;
+          drawBearing(station, RIG, station.reading, selected || game.level === 1);
+          drawStation(station, index);
+        });
         drawParts();
         drawCaliper(time);
         drawLanes();
@@ -1730,9 +1888,10 @@
           if (Math.abs(bearingDifference(game.heading, bearing)) < .5) game.selectionPinned = false;
           else return;
         }
+        const level = currentLevel();
         const targets = [
-          ...game.stations.slice(0, LEVEL_ONE.stationCount).map((station, index) => ({ type: "station", index })),
-          ...game.lanes.slice(0, LEVEL_ONE.laneCount).map((lane, index) => ({ type: "lane", index }))
+          ...game.stations.slice(0, level.stationCount).map((station, index) => ({ type: "station", index })),
+          ...game.lanes.slice(0, level.laneCount).map((lane, index) => ({ type: "lane", index }))
         ];
         let closest = null;
         let closestDistance = Infinity;
@@ -1804,8 +1963,9 @@
 
       canvas.addEventListener("pointerdown", (event) => {
         if (game.phase !== "playing") return;
+        const level = currentLevel();
         const point = canvasPoint(event);
-        const stationIndex = game.stations.slice(0, LEVEL_ONE.stationCount)
+        const stationIndex = game.stations.slice(0, level.stationCount)
           .findIndex((station) => Math.hypot(point.x - station.x, point.y - station.y) <= 58);
         if (stationIndex >= 0) {
           selectTarget("station", stationIndex);
@@ -1813,7 +1973,7 @@
           event.preventDefault();
           return;
         }
-        const laneIndex = game.lanes.slice(0, LEVEL_ONE.laneCount)
+        const laneIndex = game.lanes.slice(0, level.laneCount)
           .findIndex((lane) => point.x >= lane.x - 112 && point.x <= lane.x + 112 && point.y >= 578 && point.y <= 649);
         if (laneIndex >= 0) {
           selectTarget("lane", laneIndex);
@@ -1888,7 +2048,7 @@
         }
       });
 
-      document.querySelector("#start-button").addEventListener("click", startGame);
+      document.querySelector("#start-button").addEventListener("click", () => startGame());
       document.querySelector("#instructions-button").addEventListener("click", () => {
         titlePanel.hidden = true;
         instructionsPanel.hidden = false;
@@ -1900,8 +2060,11 @@
         document.querySelector("#instructions-button").focus();
       });
       document.querySelector("#game-restart-button").addEventListener("click", restartGame);
+      continueButton.addEventListener("click", continueToLevelTwo);
       retryButton.addEventListener("click", () => {
+        const retryLevel = game.level;
         restartGame();
+        game.level = retryLevel;
         startGame();
       });
       replayButton.addEventListener("click", () => {
