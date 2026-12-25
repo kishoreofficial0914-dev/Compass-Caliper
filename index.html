@@ -390,6 +390,8 @@
 
     .sort-status.measurement-ready { color: #78c4b2; }
     .sort-status.measurement-adjust { color: #f0d58e; }
+    .sort-status.storm-warning { color: #f0d58e; }
+    .sort-status.storm-blocked { color: #ed8c78; }
 
     .sort-status.perfect { color: #f0d58e; }
     .sort-status.clean { color: #78c4b2; }
@@ -645,11 +647,11 @@
   <p id="rig-controls" class="visually-hidden">
     During play, press A to narrow the caliper jaws and D to widen them in 0.1 millimeter steps; hold Shift for 1 millimeter steps.
     Use the left and right arrow keys to rotate the azimuth needle by 1 degree, or the up and down arrow keys for 0.1 degree steps. Hold Shift for 10 degree or 1 degree steps, respectively.
-    Click a measurement station or inbound lane to aim at it. Drag the needle or compass ring to set a bearing. Drag either jaw to adjust it independently. The current bearing and jaw opening are displayed.
+    Click a measurement station or inbound lane to aim at it. Drag the needle or compass ring to set a bearing. Drag either jaw to adjust it independently. In Level 2, drag the center hub to reposition the rig around a declination storm. Storms warn before crossing routes; red routes are blocked until the rig moves clear. The current bearing and jaw opening are displayed.
     Incoming parts display an identification number, measured width, and target tolerance range.
     When a part reaches the station, match the vernier opening to its width. An exact measurement is perfect; a correct in-range accept or out-of-range reject is clean; a measurement or sorting decision that misclassifies the part is a mistake.
     Correct consecutive sorts increase the combo multiplier, perfect passes earn bonus points, and mistakes reset the combo. The HUD shows score, highest combo, perfect passes, accepts, and rejects.
-    Level 1 takes place in calm waters with one station and one inbound lane. Complete five correct sorts within three minutes; correct sorts extend the timer. Continuing unlocks Level 2 with three active stations and lanes, each with a distinct width family. Follow each lane to its assigned station and reposition the needle before sorting.
+    Level 1 takes place in calm waters with one station and one inbound lane. Complete five correct sorts within three minutes; correct sorts extend the timer. Continuing unlocks Level 2 with three active stations and lanes, each with a distinct width family. Follow each lane to its assigned station and reposition the needle before sorting. Declination storms warn before crossing routes; drag the caliper hub to move the rig around active storm zones.
   </p>
   <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
   <p id="part-announcement" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
@@ -678,6 +680,8 @@
         jawFeedbackActive: false,
         dragMode: null,
         dragOffset: 0,
+        dragOffsetX: 0,
+        dragOffsetY: 0,
         previousFrame: 0,
         lastAnnouncement: -Infinity,
         lastAnnouncedWidth: 50,
@@ -695,6 +699,7 @@
         acceptedParts: 0,
         rejectedParts: 0,
         timerDeadline: 0,
+        stormEpoch: 0,
         timerBonusUntil: 0,
         timerBoostUntil: 0,
         timerBonusSeconds: 0,
@@ -769,6 +774,13 @@
         { start: { x: 280, y: 548 }, control: { x: 115, y: 448 }, end: { x: 333, y: 300 } },
         { start: { x: 640, y: 548 }, control: { x: 640, y: 480 }, end: { x: 640, y: 420 } },
         { start: { x: 1000, y: 548 }, control: { x: 1165, y: 448 }, end: { x: 947, y: 300 } }
+      ];
+      const STORM_CYCLE_MS = 36_000;
+      const STORM_WARNING_MS = 7_000;
+      const STORM_ACTIVE_MS = 14_000;
+      const STORM_PATHS = [
+        { start: { x: 320, y: 300 }, end: { x: 960, y: 360 }, radius: 74 },
+        { start: { x: 960, y: 230 }, end: { x: 320, y: 390 }, radius: 62 }
       ];
 
       const menu = document.querySelector("#main-menu");
@@ -1010,11 +1022,59 @@
         if (game.levelSorted >= currentLevel().quota) completeLevel();
       }
 
-      function isStationAimed(stationIndex = 0) {
-        return Math.abs(bearingDifference(
-          game.heading,
-          targetBearing("station", stationIndex)
-        )) <= 5;
+      function getStormStates(time) {
+        if (game.level !== 2 || game.phase !== "playing") return [];
+        const cycleTime = Math.max(0, time - game.stormEpoch) % STORM_CYCLE_MS;
+        if (cycleTime < STORM_WARNING_MS) {
+          return STORM_PATHS.map((path, index) => ({
+            phase: "warning",
+            secondsRemaining: Math.ceil((STORM_WARNING_MS - cycleTime) / 1000),
+            x: path.start.x,
+            y: path.start.y,
+            radius: path.radius,
+            index
+          }));
+        }
+        if (cycleTime < STORM_WARNING_MS + STORM_ACTIVE_MS) {
+          const progress = (cycleTime - STORM_WARNING_MS) / STORM_ACTIVE_MS;
+          return STORM_PATHS.map((path, index) => ({
+            phase: "active",
+            x: path.start.x + (path.end.x - path.start.x) * progress,
+            y: path.start.y + (path.end.y - path.start.y) * progress
+              + Math.sin(progress * Math.PI + index) * 18,
+            radius: path.radius,
+            index
+          }));
+        }
+        return [];
+      }
+
+      function getStormState(time) {
+        return getStormStates(time)[0] || null;
+      }
+
+      function stationRouteBlocked(stationIndex, time) {
+        const station = game.stations[stationIndex];
+        const segmentX = station.x - RIG.x;
+        const segmentY = station.y - RIG.y;
+        const segmentLengthSquared = segmentX * segmentX + segmentY * segmentY;
+        return getStormStates(time).some((storm) => {
+          if (storm.phase !== "active") return false;
+          const projection = Math.max(0, Math.min(1,
+            ((storm.x - RIG.x) * segmentX + (storm.y - RIG.y) * segmentY) / segmentLengthSquared
+          ));
+          const nearestX = RIG.x + projection * segmentX;
+          const nearestY = RIG.y + projection * segmentY;
+          return Math.hypot(storm.x - nearestX, storm.y - nearestY) <= storm.radius + 10;
+        });
+      }
+
+      function isStationAimed(stationIndex = 0, time = performance.now()) {
+        return !stationRouteBlocked(stationIndex, time)
+          && Math.abs(bearingDifference(
+            game.heading,
+            targetBearing("station", stationIndex)
+          )) <= 5;
       }
 
       function updateLessonGuide(active) {
@@ -1057,7 +1117,9 @@
       function syncSortingControls(time) {
         const active = game.phase === "playing" ? getActivePart() : null;
         const stationIndex = active ? active.lane.stationIndex : 0;
-        const stationAimed = isStationAimed(stationIndex);
+        const storm = getStormState(time);
+        const stormBlocked = Boolean(active && stationRouteBlocked(stationIndex, time));
+        const stationAimed = isStationAimed(stationIndex, time);
         const feedback = game.sortFeedback && time < game.sortFeedback.expiresAt
           ? game.sortFeedback
           : null;
@@ -1068,11 +1130,24 @@
           sortStatus.classList.toggle(grade, Boolean(feedback && feedback.grade === grade));
         });
         sortStatus.classList.toggle("assisted", showMeasurementAid);
-        sortStatus.classList.remove("measurement-ready", "measurement-adjust");
+        sortStatus.classList.remove("measurement-ready", "measurement-adjust", "storm-warning", "storm-blocked");
+        sortStatus.classList.toggle("storm-warning", !feedback && storm?.phase === "warning");
+        sortStatus.classList.toggle("storm-blocked", !feedback && stormBlocked);
 
         if (feedback) {
           setTextContent(sortActivePart, `RESULT · #${String(feedback.id).padStart(4, "0")}`);
           setTextContent(sortStatus, feedback.message);
+        } else if (storm?.phase === "warning") {
+          setTextContent(sortActivePart, active
+            ? `#${String(active.part.id).padStart(4, "0")} · STATION ${game.stations[stationIndex].label}`
+            : "STORM WARNING");
+          setTextContent(sortStatus,
+            `STORM WARNING · ${storm.secondsRemaining}s · prepare to move the rig hub.`);
+        } else if (stormBlocked) {
+          const station = game.stations[stationIndex];
+          setTextContent(sortActivePart, `#${String(active.part.id).padStart(4, "0")} · STATION ${station.label}`);
+          setTextContent(sortStatus,
+            `STORM BLOCKS ${station.label} · DRAG HUB CLEAR.`);
         } else if (active) {
           const station = game.stations[active.lane.stationIndex];
           setTextContent(sortActivePart, `#${String(active.part.id).padStart(4, "0")} · STATION ${station.label}`);
@@ -1098,7 +1173,9 @@
             .find((lane) => lane.part && lane.part.state !== "departing");
           setTextContent(sortStatus, showMeasurementAid && incoming
             ? `NEXT ${incoming.part.width.toFixed(1)} mm · BAND ${incoming.part.targetMin.toFixed(1)}–${incoming.part.targetMax.toFixed(1)} · JAWS ${((game.targetJawRight - game.targetJawLeft) / JAW_UNIT).toFixed(1)} mm`
-            : game.level === 2
+            : storm?.phase === "active"
+              ? "STORM ACTIVE · follow clear routes; drag hub if blocked."
+              : game.level === 2
               ? "Parts travel to assigned stations; reposition the needle for each lane."
               : "Parts are moving toward the active station.");
         }
@@ -1219,6 +1296,7 @@
         gameHud.hidden = false;
         jawReadout.hidden = false;
         game.timerDeadline = now + level.timeMs;
+        game.stormEpoch = game.level === 2 ? now : 0;
         game.timerBonusUntil = 0;
         game.timerBoostUntil = 0;
         game.timerBonusSeconds = 0;
@@ -1227,7 +1305,7 @@
         setTextContent(timerBonus, "");
         setTextContent(sceneDescription, game.level === 1
           ? "A calm chart sector with Station A and one predictable inbound lane for a five-sort tutorial."
-          : "An open chart with three measurement stations and three active inbound lanes. Each station handles a distinct width family, so reposition the needle to the assigned node before sorting.");
+          : "An open chart with three measurement stations and three active inbound lanes. Each node has a distinct width family; shifting declination storms warn before crossing routes, and the caliper hub can be dragged clear of blocked paths.");
         game.stations.forEach((station, index) => {
           station.state = index < level.stationCount ? "set" : "waiting";
           station.reading = index < level.stationCount
@@ -1246,6 +1324,9 @@
       function restartGame() {
         game.level = 1;
         gameHud.classList.remove("level-two");
+        RIG.x = 640;
+        RIG.y = 333;
+        positionJawReadout();
         setTextContent(sceneDescription,
           "A calm chart sector with Station A and one predictable inbound lane for a five-sort tutorial.");
         game.heading = 28;
@@ -1258,6 +1339,8 @@
         game.targetJawRight = 70;
         game.dragMode = null;
         game.dragOffset = 0;
+        game.dragOffsetX = 0;
+        game.dragOffsetY = 0;
         game.jawFeedbackUntil = 0;
         game.jawFeedbackActive = false;
         jawReadout.classList.remove("changed");
@@ -1303,6 +1386,12 @@
         canvas.width = Math.round(rect.width * dpr);
         canvas.height = Math.round(rect.height * dpr);
         context.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
+        positionJawReadout();
+      }
+
+      function positionJawReadout() {
+        jawReadout.style.left = `${RIG.x / WIDTH * 100}%`;
+        jawReadout.style.top = `${(RIG.y + 95) / HEIGHT * 100}%`;
       }
 
       function line(x1, y1, x2, y2, color = palette.faint, width = 1) {
@@ -1357,7 +1446,63 @@
         context.strokeRect(34, 34, WIDTH - 68, HEIGHT - 68);
       }
 
-      function drawHeader() {
+      function drawStorm(time) {
+        getStormStates(time).forEach((storm) => {
+          const path = STORM_PATHS[storm.index];
+          context.save();
+          if (storm.phase === "warning") {
+            context.setLineDash([7, 9]);
+            line(path.start.x, path.start.y, path.end.x, path.end.y, "rgba(237, 140, 120, .42)", 2);
+            context.beginPath();
+            context.arc(storm.x, storm.y, storm.radius + 10, 0, Math.PI * 2);
+            context.strokeStyle = "rgba(240, 213, 142, .88)";
+            context.lineWidth = 2;
+            context.stroke();
+            context.setLineDash([]);
+            context.beginPath();
+            context.arc(storm.x, storm.y, 5 + Math.sin(time * .008) * 2, 0, Math.PI * 2);
+            context.fillStyle = "rgba(237, 140, 120, .8)";
+            context.fill();
+            text(`STORM ENTRY ${storm.index + 1}`, storm.x, storm.y - storm.radius - 22, 8, "#f0d58e", "center", 1.4);
+          } else {
+            const gradient = context.createRadialGradient(
+              storm.x, storm.y, 8, storm.x, storm.y, storm.radius
+            );
+            gradient.addColorStop(0, "rgba(237, 140, 120, .3)");
+            gradient.addColorStop(.68, "rgba(107, 89, 104, .28)");
+            gradient.addColorStop(1, "rgba(40, 61, 77, .05)");
+            context.beginPath();
+            context.arc(storm.x, storm.y, storm.radius, 0, Math.PI * 2);
+            context.fillStyle = gradient;
+            context.fill();
+            context.setLineDash([5, 6]);
+            context.strokeStyle = "rgba(237, 140, 120, .78)";
+            context.lineWidth = 1.5;
+            context.stroke();
+            context.setLineDash([]);
+            for (let swirl = 0; swirl < 3; swirl += 1) {
+              context.beginPath();
+              context.ellipse(
+                storm.x,
+                storm.y,
+                storm.radius * (.42 + swirl * .12),
+                storm.radius * (.2 + swirl * .08),
+                time * .0002 + swirl + storm.index,
+                .3,
+                Math.PI * 1.5
+              );
+              context.strokeStyle = "rgba(224, 212, 173, .35)";
+              context.lineWidth = 1;
+              context.stroke();
+            }
+            text("DECLINATION", storm.x, storm.y - 5, 8, "#f0d58e", "center", 1.1);
+            text(`STORM ${storm.index + 1}`, storm.x, storm.y + 9, 8, "#ed8c78", "center", 1.4);
+          }
+          context.restore();
+        });
+      }
+
+      function drawHeader(time) {
         const levelName = game.level === 1 ? "FIRST SURVEY  ·  CALM WATERS" : "SECOND SURVEY  ·  OPEN CHART";
         const objective = game.level === 1 ? "STATION A" : "THREE STATIONS";
         text("COMPASS  /  CALIPER", 66, 64, 14, palette.ink, "left", 3);
@@ -1365,6 +1510,12 @@
         line(66, 88, WIDTH - 66, 88, "rgba(216, 182, 110, .45)");
         text(`LEVEL 0${game.level}  /  ${objective}`, 66, 113, 10, palette.gold, "left", 2.2);
         text(`${game.levelSorted} / ${currentLevel().quota} CORRECT SORTS`, WIDTH - 66, 113, 10, palette.muted, "right", 1.5);
+        const storm = getStormState(time);
+        if (storm?.phase === "warning") {
+          text(`DECLINATION WARNING · ${storm.secondsRemaining}s TO SHIFT`, WIDTH / 2, 145, 9, "#f0d58e", "center", 1.4);
+        } else if (storm?.phase === "active") {
+          text("DECLINATION STORM ACTIVE · MOVE THE RIG TO CLEAR ROUTES", WIDTH / 2, 145, 9, "#ed8c78", "center", 1.2);
+        }
       }
 
       function drawCompassRose(x, y, radius, time) {
@@ -1410,19 +1561,22 @@
         }
       }
 
-      function drawStation(station, index) {
+      function drawStation(station, index, time) {
         const active = station.state === "set";
         const selected = game.selectedTarget?.type === "station" && game.selectedTarget.index === index;
         const processing = game.lanes.some((lane) =>
           lane.part?.id === game.activePartId && lane.stationIndex === index
         );
-        const color = processing || selected ? palette.gold : active ? station.color : "rgba(206, 195, 156, .52)";
+        const blocked = stationRouteBlocked(index, time);
+        const color = blocked ? "#ed8c78" : processing || selected ? palette.gold : active ? station.color : "rgba(206, 195, 156, .52)";
         context.save();
         context.setLineDash([4, 5]);
-        context.strokeStyle = processing || selected ? "rgba(216, 182, 110, .82)" : active ? station.color : "rgba(206, 195, 156, .2)";
-        context.lineWidth = processing || selected ? 2 : 1;
+        context.strokeStyle = blocked
+          ? "rgba(237, 140, 120, .9)"
+          : processing || selected ? "rgba(216, 182, 110, .82)" : active ? station.color : "rgba(206, 195, 156, .2)";
+        context.lineWidth = blocked || processing || selected ? 2 : 1;
         context.beginPath();
-        context.arc(station.x, station.y, processing || selected ? 60 : 54, 0, Math.PI * 2);
+        context.arc(station.x, station.y, blocked || processing || selected ? 60 : 54, 0, Math.PI * 2);
         context.stroke();
         context.restore();
 
@@ -1448,20 +1602,27 @@
         } else {
           text(station.reading, station.x, station.y + 96, 11, active ? color : palette.muted, "center", 1.4);
         }
-        text(processing ? "MEASURE NOW" : selected ? "AIMED" : `FIX 0${index + 1}`, station.x, station.y - 43, 8, processing || selected ? palette.gold : color, "center", 1.2);
+        text(blocked ? "ROUTE BLOCKED" : processing ? "MEASURE NOW" : selected ? "AIMED" : `FIX 0${index + 1}`, station.x, station.y - 43, 8, blocked ? "#ed8c78" : processing || selected ? palette.gold : color, "center", 1.2);
       }
 
-      function drawBearing(from, to, label, active = false) {
+      function drawBearing(from, to, label, active = false, blocked = false) {
         const angle = Math.atan2(to.y - from.y, to.x - from.x);
         const startX = from.x + Math.cos(angle) * 25;
         const startY = from.y + Math.sin(angle) * 25;
         const endX = to.x - Math.cos(angle) * 57;
         const endY = to.y - Math.sin(angle) * 57;
         context.save();
-        context.setLineDash(active ? [] : [5, 8]);
-        line(startX, startY, endX, endY, active ? "rgba(120, 196, 178, .65)" : "rgba(216, 182, 110, .32)", active ? 1.5 : 1);
+        context.setLineDash(blocked ? [4, 5] : active ? [] : [5, 8]);
+        line(
+          startX,
+          startY,
+          endX,
+          endY,
+          blocked ? "rgba(237, 140, 120, .9)" : active ? "rgba(120, 196, 178, .65)" : "rgba(216, 182, 110, .32)",
+          blocked || active ? 1.5 : 1
+        );
         context.restore();
-        text(label, (startX + endX) / 2, (startY + endY) / 2 - 10, 8, palette.muted, "center", 1);
+        text(label, (startX + endX) / 2, (startY + endY) / 2 - 10, 8, blocked ? "#ed8c78" : palette.muted, "center", 1);
       }
 
       function partRoutePoint(route, progress) {
@@ -1767,7 +1928,10 @@
         line(cx + game.jawRight, cy - 17, cx + game.jawRight, cy + 1, jawColor, 2);
         context.restore();
 
-        text("A / D  0.1 mm   SHIFT  1 mm     ← / →  1°     ↑ / ↓  0.1°", cx, 507, 7, palette.muted, "center", .8);
+        const controlHint = game.level === 2
+          ? "A / D  0.1 mm   SHIFT  1 mm   ← / →  1°   ↑ / ↓  0.1°   DRAG HUB"
+          : "A / D  0.1 mm   SHIFT  1 mm     ← / →  1°     ↑ / ↓  0.1°";
+        text(controlHint, cx, cy + 174, 7, palette.muted, "center", .8);
       }
 
       function drawLanes() {
@@ -1849,15 +2013,18 @@
           jawReadout.classList.toggle("changed", feedbackActive);
         }
 
+        positionJawReadout();
         game.elapsed = time;
         context.clearRect(0, 0, WIDTH, HEIGHT);
         drawBackground(time);
-        drawHeader();
+        drawStorm(time);
+        drawHeader(time);
         drawPartRoutes();
         game.stations.slice(0, level.stationCount).forEach((station, index) => {
           const selected = game.selectedTarget?.type === "station" && game.selectedTarget.index === index;
-          drawBearing(station, RIG, station.reading, selected || game.level === 1);
-          drawStation(station, index);
+          const blocked = stationRouteBlocked(index, time);
+          drawBearing(station, RIG, blocked ? "ROUTE BLOCKED" : station.reading, selected || game.level === 1, blocked);
+          drawStation(station, index, time);
         });
         drawParts();
         drawCaliper(time);
@@ -2000,7 +2167,12 @@
         const dx = point.x - RIG.x;
         const dy = point.y - RIG.y;
 
-        if (jawHit(leftX)) {
+        if (game.level === 2 && Math.hypot(dx, dy) <= 20) {
+          game.dragMode = "rig";
+          game.dragOffsetX = dx;
+          game.dragOffsetY = dy;
+          canvas.style.cursor = "grabbing";
+        } else if (jawHit(leftX)) {
           game.dragMode = "left";
           game.dragOffset = point.x - leftX;
         } else if (jawHit(rightX)) {
@@ -2018,9 +2190,24 @@
       });
 
       canvas.addEventListener("pointermove", (event) => {
-        if (!game.dragMode || game.phase !== "playing") return;
         const point = canvasPoint(event);
-        if (game.dragMode === "left" || game.dragMode === "right") {
+        if (!game.dragMode || game.phase !== "playing") {
+          const overRigHub = game.level === 2 && Math.hypot(point.x - RIG.x, point.y - RIG.y) <= 20;
+          canvas.style.cursor = overRigHub ? "grab" : "crosshair";
+          return;
+        }
+        if (game.dragMode === "rig") {
+          RIG.x = Math.max(420, Math.min(860, point.x - game.dragOffsetX));
+          RIG.y = Math.max(255, Math.min(340, point.y - game.dragOffsetY));
+          game.stations.forEach((station, index) => {
+            if (station.state === "set") station.reading = formatBearing(targetBearing("station", index));
+          });
+          if (game.selectedTarget) {
+            game.selectionPinned = true;
+            game.targetHeading = targetBearing(game.selectedTarget.type, game.selectedTarget.index);
+          }
+          positionJawReadout();
+        } else if (game.dragMode === "left" || game.dragMode === "right") {
           if (moveJaw(game.dragMode, point.x - game.dragOffset)) announceMeasurement();
         } else if (game.dragMode === "needle") {
           const dx = point.x - RIG.x;
@@ -2035,6 +2222,9 @@
         if (game.dragMode === "left" || game.dragMode === "right") announceMeasurement(true);
         game.dragMode = null;
         game.dragOffset = 0;
+        game.dragOffsetX = 0;
+        game.dragOffsetY = 0;
+        canvas.style.cursor = "crosshair";
       }
       canvas.addEventListener("pointerup", stopDragging);
       canvas.addEventListener("pointercancel", stopDragging);
