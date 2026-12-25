@@ -392,6 +392,7 @@
     .sort-status.measurement-adjust { color: #f0d58e; }
     .sort-status.storm-warning { color: #f0d58e; }
     .sort-status.storm-blocked { color: #ed8c78; }
+    .sort-status.mispositioned { color: #ed8c78; }
 
     .sort-status.perfect { color: #f0d58e; }
     .sort-status.clean { color: #78c4b2; }
@@ -651,7 +652,8 @@
     Incoming parts display an identification number, measured width, and target tolerance range.
     When a part reaches the station, match the vernier opening to its width. An exact measurement is perfect; a correct in-range accept or out-of-range reject is clean; a measurement or sorting decision that misclassifies the part is a mistake.
     Correct consecutive sorts increase the combo multiplier, perfect passes earn bonus points, and mistakes reset the combo. The HUD shows score, highest combo, perfect passes, accepts, and rejects.
-    Level 1 takes place in calm waters with one station and one inbound lane. Complete five correct sorts within three minutes; correct sorts extend the timer. Continuing unlocks Level 2 with three active stations and lanes, each with a distinct width family. Follow each lane to its assigned station and reposition the needle before sorting. Declination storms warn before crossing routes; drag the caliper hub to move the rig around active storm zones.
+    Level 1 takes place in calm waters with one station and one inbound lane. Complete five correct sorts within three minutes; correct sorts extend the timer. Continuing unlocks Level 2 with three active stations and lanes, each with a distinct width family.
+    Lane destinations rotate every three incoming parts, so check the announced station and re-aim before sorting. The first wrong-node attempt on a part costs five seconds and resets the combo. Declination storms warn before crossing routes; drag the caliper hub to move the rig around active storm zones.
   </p>
   <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
   <p id="part-announcement" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
@@ -748,12 +750,12 @@
         timeMs: 150_000,
         stationCount: 3,
         laneCount: 3,
-        baseTravelDurationMs: 7200,
-        travelReductionMs: 300,
-        minTravelDurationMs: 5400,
-        baseRespawnDelayMs: 1300,
-        respawnReductionMs: 120,
-        minRespawnDelayMs: 500
+        baseTravelDurationMs: 6100,
+        travelReductionMs: 250,
+        minTravelDurationMs: 4200,
+        baseRespawnDelayMs: 950,
+        respawnReductionMs: 100,
+        minRespawnDelayMs: 350
       };
       const PART_TYPES = [
         { name: "HEX BOLT", shape: "bolt", color: "#d8b66e" },
@@ -782,6 +784,7 @@
         { start: { x: 320, y: 300 }, end: { x: 960, y: 360 }, radius: 74 },
         { start: { x: 960, y: 230 }, end: { x: 320, y: 390 }, radius: 62 }
       ];
+      const BASE_LANE_STATIONS = [0, 2, 1];
 
       const menu = document.querySelector("#main-menu");
       const sceneDescription = document.querySelector("#scene-description");
@@ -837,6 +840,11 @@
       function createPart(laneIndex, now) {
         game.partCount += 1;
         game.partSequence += 1;
+        if (game.level === 2) {
+          const routeShift = Math.floor((game.partCount - 1) / LEVEL_TWO.laneCount) % LEVEL_TWO.stationCount;
+          game.lanes[laneIndex].stationIndex =
+            (BASE_LANE_STATIONS[laneIndex] + routeShift) % LEVEL_TWO.stationCount;
+        }
         const kind = PART_TYPES[(game.partSequence - 1) % PART_TYPES.length];
         const level = currentLevel();
         const progress = Math.min(game.levelSorted, level.quota - 1);
@@ -873,13 +881,16 @@
           width: specification.width,
           targetMin: specification.targetMin,
           targetMax: specification.targetMax,
+          stationIndex: game.lanes[laneIndex].stationIndex,
           rotation: game.level === 1 ? 0 : (Math.random() - .5) * .35,
           travelDurationMs,
           progress: 0,
           state: "queued",
-          launchAt: now + laneIndex * 1300,
+          launchAt: now + laneIndex * (game.level === 2 ? 650 : 1300),
           dockedAt: 0,
-          departingAt: 0
+          departingAt: 0,
+          positionPenaltyUntil: 0,
+          positionPenaltyApplied: false
         };
       }
 
@@ -954,15 +965,40 @@
         }
       }
 
+      function applyPositionPenalty(active, time) {
+        const { part } = active;
+        if (game.level !== 2 || part.positionPenaltyApplied) return;
+        part.positionPenaltyApplied = true;
+        part.positionPenaltyUntil = time + 2600;
+        game.levelAttempts += 1;
+        game.sortMistakes += 1;
+        game.combo = 0;
+        game.timerDeadline = Math.max(time, game.timerDeadline - 5000);
+        game.sortFeedback = {
+          id: part.id,
+          grade: "mistake",
+          message: `MISPOSITIONED: this part requires Station ${game.stations[active.lane.stationIndex].label}. This wrong-node attempt costs 5s and resets combo.`,
+          pointsAwarded: 0,
+          comboMultiplier: 1,
+          expiresAt: part.positionPenaltyUntil
+        };
+        playSortFeedback(false);
+      }
+
       function submitSort(choice) {
         if (game.phase !== "playing") return;
-        if (performance.now() >= game.timerDeadline) {
+        const time = performance.now();
+        if (time >= game.timerDeadline) {
           failLevel();
           return;
         }
         const active = getActivePart();
         if (!active) return;
-        if (!isStationAimed(active.lane.stationIndex)) return;
+        if (stationRouteBlocked(active.lane.stationIndex, time)) return;
+        if (!isStationAimed(active.lane.stationIndex, time)) {
+          applyPositionPenalty(active, time);
+          return;
+        }
 
         const { part } = active;
         game.levelAttempts += 1;
@@ -1086,7 +1122,7 @@
         lessonGuide.classList.toggle("reduced", reduced);
         let instruction;
         if (game.level > 1) {
-          instruction = "Follow each lane to its station's width family; aim the needle at that node before sorting.";
+          instruction = "Lane destinations rotate every three parts. Check the station label, then aim the needle before sorting.";
         } else if (game.levelSorted >= 3) {
           instruction = "Assistance reduced. Use the live chart readings to finish the quota.";
         } else if (!stationAimed) {
@@ -1130,9 +1166,10 @@
           sortStatus.classList.toggle(grade, Boolean(feedback && feedback.grade === grade));
         });
         sortStatus.classList.toggle("assisted", showMeasurementAid);
-        sortStatus.classList.remove("measurement-ready", "measurement-adjust", "storm-warning", "storm-blocked");
+        sortStatus.classList.remove("measurement-ready", "measurement-adjust", "storm-warning", "storm-blocked", "mispositioned");
         sortStatus.classList.toggle("storm-warning", !feedback && storm?.phase === "warning");
         sortStatus.classList.toggle("storm-blocked", !feedback && stormBlocked);
+        sortStatus.classList.toggle("mispositioned", !feedback && Boolean(active && !stationAimed && !stormBlocked));
 
         if (feedback) {
           setTextContent(sortActivePart, `RESULT · #${String(feedback.id).padStart(4, "0")}`);
@@ -1141,8 +1178,11 @@
           setTextContent(sortActivePart, active
             ? `#${String(active.part.id).padStart(4, "0")} · STATION ${game.stations[stationIndex].label}`
             : "STORM WARNING");
+          const warningAction = active && !stationAimed
+            ? ` Aim at ${game.stations[stationIndex].label}; wrong-node attempt costs 5s.`
+            : " Prepare to move the rig hub.";
           setTextContent(sortStatus,
-            `STORM WARNING · ${storm.secondsRemaining}s · prepare to move the rig hub.`);
+            `STORM WARNING · ${storm.secondsRemaining}s.${warningAction}`);
         } else if (stormBlocked) {
           const station = game.stations[stationIndex];
           setTextContent(sortActivePart, `#${String(active.part.id).padStart(4, "0")} · STATION ${station.label}`);
@@ -1163,7 +1203,9 @@
             ? ` · width family ${station.widthMin}–${station.widthMax} mm`
             : "";
           setTextContent(sortStatus, !stationAimed
-            ? `Aim at Station ${station.label}${family} to unlock sorting.`
+            ? game.level === 2
+              ? `Aim at Station ${station.label}${family}. First wrong-node attempt costs 5s and resets combo.`
+              : `Aim at Station ${station.label}${family} to unlock sorting.`
             : showMeasurementAid
               ? `PART ${active.part.width.toFixed(1)} mm · JAWS ${reading.toFixed(1)} mm · BAND ${active.part.targetMin.toFixed(1)}–${active.part.targetMax.toFixed(1)} · ${measurementClassifies ? "READY" : "ADJUST"} / ${choice}`
               : `Part ${active.part.width.toFixed(1)} mm · band ${active.part.targetMin.toFixed(1)}–${active.part.targetMax.toFixed(1)} mm · ${choice}.`);
@@ -1176,7 +1218,7 @@
             : storm?.phase === "active"
               ? "STORM ACTIVE · follow clear routes; drag hub if blocked."
               : game.level === 2
-              ? "Parts travel to assigned stations; reposition the needle for each lane."
+                ? "Lanes rotate destinations; check each part's station before aiming."
               : "Parts are moving toward the active station.");
         }
         updateLessonGuide(active);
@@ -1188,8 +1230,9 @@
         setTextContent(acceptedParts, String(game.acceptedParts));
         setTextContent(rejectedParts, String(game.rejectedParts));
         setTextContent(sortMistakes, String(game.sortMistakes));
-        acceptButton.disabled = !active || !stationAimed;
-        rejectButton.disabled = !active || !stationAimed;
+        const positionPenaltyActive = Boolean(active && active.part.positionPenaltyUntil > time);
+        acceptButton.disabled = !active || stormBlocked || positionPenaltyActive;
+        rejectButton.disabled = !active || stormBlocked || positionPenaltyActive;
       }
 
       function awardTimeBonus(grade, comboMultiplier) {
@@ -1305,7 +1348,7 @@
         setTextContent(timerBonus, "");
         setTextContent(sceneDescription, game.level === 1
           ? "A calm chart sector with Station A and one predictable inbound lane for a five-sort tutorial."
-          : "An open chart with three measurement stations and three active inbound lanes. Each node has a distinct width family; shifting declination storms warn before crossing routes, and the caliper hub can be dragged clear of blocked paths.");
+          : "An open chart with three measurement stations and three active inbound lanes. Destinations rotate every three incoming parts, arrivals accelerate, and declination storms warn before blocking routes. Wrong-node sort attempts cost time and reset the combo.");
         game.stations.forEach((station, index) => {
           station.state = index < level.stationCount ? "set" : "waiting";
           station.reading = index < level.stationCount
@@ -1376,6 +1419,9 @@
         game.lanes.forEach((lane) => {
           lane.part = null;
           lane.nextSpawnAt = 0;
+        });
+        game.lanes.forEach((lane, index) => {
+          lane.stationIndex = BASE_LANE_STATIONS[index];
         });
         showTitleMenu();
       }
@@ -1634,8 +1680,35 @@
         };
       }
 
+      function partRouteForLane(laneIndex) {
+        const base = PART_ROUTES[laneIndex];
+        if (game.level === 1) return base;
+        const stationIndex = game.lanes[laneIndex].stationIndex;
+        const station = game.stations[stationIndex];
+        const dx = station.x - base.start.x;
+        const dy = station.y - base.start.y;
+        const distance = Math.hypot(dx, dy);
+        const end = {
+          x: station.x - dx / distance * 28,
+          y: station.y - dy / distance * 28
+        };
+        if (stationIndex === BASE_LANE_STATIONS[laneIndex]) return { ...base, end };
+        const side = laneIndex === 0 ? -90 : laneIndex === 2 ? 90 : 0;
+        const middleX = (base.start.x + end.x) / 2;
+        const middleY = (base.start.y + end.y) / 2;
+        return {
+          start: base.start,
+          control: {
+            x: middleX + side,
+            y: laneIndex === 1 ? Math.min(base.control.y, middleY + 20) : middleY + 55
+          },
+          end
+        };
+      }
+
       function drawPartRoutes() {
-        PART_ROUTES.slice(0, currentLevel().laneCount).forEach((route) => {
+        game.lanes.slice(0, currentLevel().laneCount).forEach((_, index) => {
+          const route = partRouteForLane(index);
           context.save();
           context.beginPath();
           context.moveTo(route.start.x, route.start.y);
@@ -1806,7 +1879,7 @@
         game.lanes.slice(0, currentLevel().laneCount).forEach((lane, index) => {
           const part = lane.part;
           if (!part) return;
-          const route = PART_ROUTES[index];
+          const route = partRouteForLane(index);
           const easedProgress = part.progress * part.progress * (3 - 2 * part.progress);
           const point = partRoutePoint(route, part.state === "queued" ? 0 : easedProgress);
           const alpha = part.state === "departing" ? Math.max(0, 1 - (game.elapsed - part.departingAt) / 900) : 1;
