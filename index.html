@@ -79,11 +79,14 @@
       place-items: center;
       overflow: hidden;
       background: rgba(5, 22, 32, .53);
+      animation: screen-enter .3s ease-out both;
     }
 
     .main-menu[hidden],
     .game-hud[hidden],
     .menu-panel[hidden] { display: none; }
+
+    .menu-panel:not([hidden]) { animation: panel-enter .34s cubic-bezier(.2, .8, .2, 1) both; }
 
     .menu-compass {
       position: absolute;
@@ -239,9 +242,11 @@
       overflow-x: hidden;
     }
 
+    .game-hud:not([hidden]) { animation: screen-enter .32s ease-out both; }
+
     .game-hud .menu-button {
-      min-height: 28px;
-      padding: 5px 10px;
+      min-height: 24px;
+      padding: 4px 8px;
       font-size: 8px;
     }
 
@@ -251,13 +256,18 @@
       width: min(220px, 18%);
     }
 
+    .game-hud.level-two .menu-button { min-height: 22px; }
+
     .sort-panel {
       width: 100%;
-      padding: 6px 8px;
+      padding: 4px 6px;
       border: 1px solid rgba(216, 182, 110, .58);
       background: rgba(7, 29, 42, .94);
       box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
+      transition: border-color .2s ease, box-shadow .2s ease;
     }
+
+    .game-hud.level-two .sort-panel { padding: 3px 5px; }
 
     .sort-panel.perfect {
       border-color: #d8b66e;
@@ -284,13 +294,13 @@
     .sort-heading { color: #d8b66e; }
 
     .lesson-guide {
-      padding: 4px 7px;
+      padding: 3px 6px;
       border: 1px solid rgba(120, 196, 178, .45);
       background: rgba(7, 29, 42, .94);
     }
 
     .lesson-heading {
-      margin-bottom: 3px;
+      margin-bottom: 2px;
       color: #78c4b2;
       font-size: 7px;
       letter-spacing: .13em;
@@ -299,16 +309,16 @@
 
     .lesson-instruction {
       color: #c5d1c5;
-      font-size: 8px;
-      line-height: 1.5;
+      font-size: 7px;
+      line-height: 1.3;
     }
 
     .lesson-progress {
       display: flex;
       justify-content: space-between;
       gap: 5px;
-      margin-top: 4px;
-      padding-top: 4px;
+      margin-top: 3px;
+      padding-top: 3px;
       border-top: 1px solid rgba(120, 196, 178, .25);
       color: #90a99f;
       font-size: 7px;
@@ -323,8 +333,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin: 4px 0;
-      padding: 3px 0;
+      margin: 1px 0;
+      padding: 1px 0;
       border-top: 1px solid rgba(216, 182, 110, .26);
       border-bottom: 1px solid rgba(216, 182, 110, .26);
     }
@@ -339,7 +349,7 @@
 
     .timer-value {
       color: #f0d58e;
-      font-size: 15px;
+      font-size: 13px;
       font-variant-numeric: tabular-nums;
       letter-spacing: .08em;
     }
@@ -367,18 +377,18 @@
     }
 
     .sort-active-part {
-      margin: 4px 0;
+      margin: 2px 0;
       color: #e0d4ad;
-      font-size: 9px;
+      font-size: 8px;
       letter-spacing: .06em;
       overflow-wrap: anywhere;
     }
 
     .sort-status {
-      min-height: 22px;
+      min-height: 14px;
       color: #b2c2b5;
-      font-size: 8px;
-      line-height: 1.45;
+      font-size: 7px;
+      line-height: 1.3;
       overflow-wrap: anywhere;
     }
 
@@ -398,16 +408,41 @@
     .sort-status.clean { color: #78c4b2; }
     .sort-status.mistake { color: #ed8c78; }
 
+    .game-hud.level-two .sort-status {
+      min-height: 10px;
+      font-size: 6px;
+      line-height: 1.15;
+    }
+
+    .game-hud.level-two .timer-row {
+      margin: 0;
+      padding: 0;
+    }
+
+    .game-hud.level-two .timer-value { font-size: 12px; }
+
     .hud-readouts {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 4px;
-      margin-top: 5px;
+      gap: 3px;
+      margin-top: 3px;
+    }
+
+    .game-hud.level-two .hud-readout { padding: 1px 2px; }
+
+    .game-hud.level-two .hud-readout span {
+      font-size: 5px;
+      letter-spacing: .04em;
+    }
+
+    .game-hud.level-two .hud-readout strong {
+      margin-top: 1px;
+      font-size: 6px;
     }
 
     .hud-readout {
       min-width: 0;
-      padding: 3px 4px;
+      padding: 2px 3px;
       border: 1px solid rgba(120, 196, 178, .2);
       background: rgba(120, 196, 178, .045);
     }
@@ -418,7 +453,7 @@
     .hud-section-label {
       display: block;
       color: #90a99f;
-      font-size: 6px;
+      font-size: 5.5px;
       letter-spacing: .1em;
       text-transform: uppercase;
     }
@@ -427,40 +462,62 @@
       display: block;
       margin-top: 2px;
       color: #e0d4ad;
-      font-size: 8px;
+      font-size: 7px;
       font-weight: 600;
       overflow-wrap: anywhere;
     }
 
     .incoming-panel {
-      margin-top: 5px;
-      padding-top: 4px;
+      margin-top: 3px;
+      padding-top: 3px;
       border-top: 1px solid rgba(216, 182, 110, .2);
     }
 
+    .game-hud.level-two .incoming-panel {
+      margin-top: 2px;
+      padding-top: 2px;
+    }
+
     .incoming-indicators {
-      margin-top: 3px;
+      margin-top: 2px;
       color: #b2c2b5;
-      font-size: 7px;
-      line-height: 1.5;
+      font-size: 6px;
+      line-height: 1.3;
       white-space: pre-line;
       overflow-wrap: anywhere;
     }
 
+    .game-hud.level-two .incoming-indicators {
+      margin-top: 1px;
+      font-size: 5.5px;
+      line-height: 1.05;
+    }
+
     .storm-indicator {
-      margin-top: 5px;
-      padding: 4px;
+      margin-top: 3px;
+      padding: 3px;
       border: 1px solid rgba(120, 196, 178, .28);
       color: #78c4b2;
-      font-size: 7px;
+      font-size: 6px;
       font-weight: 600;
       letter-spacing: .06em;
       line-height: 1.4;
       text-transform: uppercase;
     }
 
-    .storm-indicator.warning { border-color: #f0d58e; color: #f0d58e; }
+    .storm-indicator.warning {
+      border-color: #f0d58e;
+      color: #f0d58e;
+      animation: storm-pulse 1.25s ease-in-out infinite;
+    }
     .storm-indicator.active { border-color: #ed8c78; color: #ed8c78; }
+
+    .game-hud.level-two .storm-indicator {
+      margin-top: 2px;
+      padding: 2px;
+      font-size: 5.5px;
+      line-height: 1.15;
+    }
 
     .notification-stack {
       position: absolute;
@@ -518,12 +575,26 @@
       to { opacity: 0; transform: translateY(-5px) scale(.98); }
     }
 
+    @keyframes screen-enter {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes panel-enter {
+      from { opacity: 0; transform: translateY(9px) scale(.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes storm-pulse {
+      50% { box-shadow: 0 0 12px rgba(240, 213, 142, .35); }
+    }
+
     .score-total {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      margin-top: 7px;
-      padding-top: 5px;
+      margin-top: 3px;
+      padding-top: 2px;
       border-top: 1px solid rgba(216, 182, 110, .26);
     }
 
@@ -538,7 +609,7 @@
 
     .score-total strong {
       color: #f0d58e;
-      font-size: 15px;
+      font-size: 13px;
       letter-spacing: .04em;
     }
 
@@ -546,7 +617,7 @@
       display: flex;
       justify-content: space-between;
       gap: 5px;
-      margin-top: 4px;
+      margin-top: 2px;
       color: #78c4b2;
     }
 
@@ -561,10 +632,38 @@
       text-transform: uppercase;
     }
 
+    .game-hud.level-two .challenge-readout {
+      margin-top: 2px;
+      padding-top: 2px;
+      font-size: 6px;
+      line-height: 1.05;
+    }
+
+    .game-hud.level-two .score-total {
+      margin-top: 2px;
+      padding-top: 1px;
+    }
+
+    .game-hud.level-two .combo-readout { margin-top: 1px; }
+
     .sort-counts {
       display: grid;
-      gap: 3px;
-      margin-top: 5px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2px 5px;
+      margin-top: 3px;
+      font-size: 6px;
+    }
+
+    .game-hud.level-two .sort-counts {
+      font-size: 5.5px;
+      gap: 1px 4px;
+    }
+
+    .game-hud.level-two .sort-actions { margin-top: 2px; }
+
+    .game-hud.level-two .sort-action {
+      min-height: 21px;
+      padding: 3px 4px;
     }
 
     .sort-counts div {
@@ -577,14 +676,14 @@
 
     .sort-actions {
       display: flex;
-      gap: 6px;
-      margin-top: 5px;
+      gap: 5px;
+      margin-top: 3px;
     }
 
     .sort-action {
       flex: 1;
-      min-height: 26px;
-      padding: 6px 8px;
+      min-height: 23px;
+      padding: 4px 6px;
       border: 1px solid;
       border-radius: 2px;
       background: rgba(17, 54, 66, .74);
@@ -668,6 +767,10 @@
     @media (prefers-reduced-motion: reduce) {
       .game-notification,
       .game-notification.leaving { animation: none; }
+      .main-menu,
+      .menu-panel:not([hidden]),
+      .game-hud:not([hidden]),
+      .storm-indicator.warning { animation: none; }
     }
 
     .visually-hidden {
@@ -760,9 +863,8 @@
           <output id="sort-status" class="sort-status" aria-live="polite" aria-atomic="true">A part will be ready when it reaches a station.</output>
           <div class="hud-readouts" aria-label="Live measurement readouts">
             <div class="hud-readout"><span>Caliper opening</span><strong id="measurement-readout">50.0 mm</strong></div>
-            <div class="hud-readout"><span>Active station</span><strong id="station-readout">Station A</strong></div>
-            <div class="hud-readout"><span>Azimuth</span><strong id="azimuth-readout">028°</strong></div>
-            <div class="hud-readout target"><span>Part width · tolerance band</span><strong id="target-readout">Waiting for a part</strong></div>
+            <div class="hud-readout"><span>Station · azimuth</span><strong id="station-readout">Station A · 028.0°</strong></div>
+            <div class="hud-readout target"><span>Target · width / band (mm)</span><strong id="target-readout">Waiting for a part</strong></div>
           </div>
           <div class="incoming-panel" aria-label="Incoming part lanes">
             <span class="hud-section-label">Incoming parts</span>
@@ -776,7 +878,7 @@
           </div>
           <div id="challenge-readout" class="challenge-readout" role="status" aria-label="Level 2 required challenge: complete an unbroken combo chain across all three stations" aria-live="polite" aria-atomic="true" hidden></div>
           <div class="sort-counts" aria-label="Sorting totals">
-            <div><span>Perfect passes</span><strong id="perfect-passes">0</strong></div>
+            <div><span>Perfect</span><strong id="perfect-passes">0</strong></div>
             <div><span>Accepted</span><strong id="accepted-parts">0</strong></div>
             <div><span>Rejected</span><strong id="rejected-parts">0</strong></div>
             <div><span>Mistakes</span><strong id="sort-mistakes">0</strong></div>
@@ -836,6 +938,10 @@
         dragOffsetX: 0,
         dragOffsetY: 0,
         previousFrame: 0,
+        lastJawSoundAt: -Infinity,
+        lastCompassSoundAt: -Infinity,
+        lastAdjustmentEffectAt: -Infinity,
+        particles: [],
         lastAnnouncement: -Infinity,
         lastAnnouncedWidth: 50,
         partCount: 0,
@@ -971,7 +1077,6 @@
       const measurementReadout = document.querySelector("#measurement-readout");
       const targetReadout = document.querySelector("#target-readout");
       const stationReadout = document.querySelector("#station-readout");
-      const azimuthReadout = document.querySelector("#azimuth-readout");
       const incomingIndicators = document.querySelector("#incoming-indicators");
       const stormIndicator = document.querySelector("#storm-indicator");
       const notificationStack = document.querySelector("#notification-stack");
@@ -1092,6 +1197,10 @@
         const station = game.stations[game.lanes[laneIndex].stationIndex];
         document.querySelector("#part-announcement").textContent =
           `Part ${String(part.id).padStart(4, "0")}, ${part.name}${part.highValue ? ", HIGH-VALUE PRECISION PART" : ""}, inbound lane ${laneIndex + 1}, traveling to station ${station.label}. Width ${part.width.toFixed(1)} millimeters. Target range ${part.targetMin.toFixed(1)} to ${part.targetMax.toFixed(1)} millimeters.${part.highValue ? " An exact measurement earns bonus points and 12 extra seconds." : ""}`;
+        const route = partRouteForLane(laneIndex);
+        const launchPoint = partRoutePoint(route, .04);
+        emitParticles(launchPoint.x, launchPoint.y, part.color, part.highValue ? 12 : 5, 58);
+        playIncomingAlert(part);
       }
 
       function getActivePart() {
@@ -1102,24 +1211,38 @@
         return { lane: game.lanes[laneIndex], laneIndex, part: game.lanes[laneIndex].part };
       }
 
-      function playSortFeedback(correct) {
+      function prepareGameAudio() {
         const AudioContextType = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextType) return;
         if (!game.audioContext) game.audioContext = new AudioContextType();
         const audio = game.audioContext;
-        const playTones = () => {
-          const tones = correct
-            ? [{ frequency: 660, delay: 0 }, { frequency: 880, delay: .13 }]
-            : [{ frequency: 220, delay: 0 }, { frequency: 164, delay: .18 }];
-          tones.forEach((tone) => {
+        if (audio.state === "suspended") {
+          audio.resume().catch((error) => {
+            console.error("Could not resume game audio.", error);
+          });
+        }
+      }
+
+      function playAudioCue(notes) {
+        const AudioContextType = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextType) return;
+        if (!game.audioContext) game.audioContext = new AudioContextType();
+        const audio = game.audioContext;
+        if (audio.state === "closed") return;
+        const playNotes = () => {
+          notes.forEach((note) => {
             const oscillator = audio.createOscillator();
             const volume = audio.createGain();
-            const startAt = audio.currentTime + tone.delay;
-            const duration = .16;
-            oscillator.type = correct ? "sine" : "triangle";
-            oscillator.frequency.setValueAtTime(tone.frequency, startAt);
+            const startAt = audio.currentTime + note.delay;
+            const duration = note.duration;
+            const peak = note.volume;
+            oscillator.type = note.waveform;
+            oscillator.frequency.setValueAtTime(note.frequency, startAt);
+            if (note.endFrequency) {
+              oscillator.frequency.exponentialRampToValueAtTime(note.endFrequency, startAt + duration);
+            }
             volume.gain.setValueAtTime(.0001, startAt);
-            volume.gain.exponentialRampToValueAtTime(correct ? .09 : .07, startAt + .02);
+            volume.gain.exponentialRampToValueAtTime(peak, startAt + .015);
             volume.gain.exponentialRampToValueAtTime(.0001, startAt + duration);
             oscillator.connect(volume);
             volume.connect(audio.destination);
@@ -1128,12 +1251,90 @@
           });
         };
         if (audio.state === "suspended") {
-          audio.resume().then(playTones).catch((error) => {
-            console.error("Could not resume sorting feedback audio.", error);
+          audio.resume().then(playNotes).catch((error) => {
+            console.error("Could not resume game audio.", error);
           });
         } else {
-          playTones();
+          playNotes();
         }
+      }
+
+      function playSortFeedback(grade) {
+        const notes = grade === "perfect"
+          ? [
+            { frequency: 660, delay: 0, duration: .15, volume: .08, waveform: "sine" },
+            { frequency: 880, delay: .12, duration: .18, volume: .07, waveform: "sine" },
+            { frequency: 1108, delay: .25, duration: .2, volume: .055, waveform: "sine" }
+          ]
+          : grade === "clean"
+            ? [
+              { frequency: 520, delay: 0, duration: .13, volume: .07, waveform: "sine" },
+              { frequency: 690, delay: .12, duration: .16, volume: .06, waveform: "sine" }
+            ]
+            : [
+              { frequency: 260, endFrequency: 210, delay: 0, duration: .2, volume: .07, waveform: "triangle" },
+              { frequency: 185, endFrequency: 150, delay: .16, duration: .26, volume: .065, waveform: "triangle" }
+            ];
+        playAudioCue(notes);
+      }
+
+      function playCaliperAdjustmentSound() {
+        const time = performance.now();
+        if (time - game.lastJawSoundAt < 85) return;
+        game.lastJawSoundAt = time;
+        playAudioCue([
+          { frequency: 920, endFrequency: 760, delay: 0, duration: .045, volume: .028, waveform: "triangle" }
+        ]);
+        if (time - game.lastAdjustmentEffectAt > 150) {
+          game.lastAdjustmentEffectAt = time;
+          emitParticles(RIG.x, RIG.y + 14, palette.teal, 3, 42);
+        }
+      }
+
+      function playCompassRotationSound() {
+        const time = performance.now();
+        if (time - game.lastCompassSoundAt < 100) return;
+        game.lastCompassSoundAt = time;
+        playAudioCue([
+          { frequency: 480, endFrequency: 420, delay: 0, duration: .07, volume: .025, waveform: "sine" }
+        ]);
+      }
+
+      function playIncomingAlert(part) {
+        const highValue = part.highValue;
+        playAudioCue(highValue
+          ? [
+            { frequency: 740, delay: 0, duration: .14, volume: .06, waveform: "sine" },
+            { frequency: 990, delay: .12, duration: .17, volume: .065, waveform: "sine" },
+            { frequency: 1320, delay: .27, duration: .22, volume: .055, waveform: "sine" }
+          ]
+          : [
+            { frequency: 700, delay: 0, duration: .11, volume: .045, waveform: "sine" },
+            { frequency: 940, delay: .12, duration: .14, volume: .04, waveform: "sine" }
+          ]);
+      }
+
+      function playComboFeedback(combo) {
+        const base = Math.min(460 + combo * 28, 790);
+        playAudioCue([
+          { frequency: base, delay: 0, duration: .12, volume: .055, waveform: "sine" },
+          { frequency: base * 1.25, delay: .09, duration: .14, volume: .05, waveform: "sine" }
+        ]);
+      }
+
+      function playStormWarning() {
+        playAudioCue([
+          { frequency: 240, endFrequency: 300, delay: 0, duration: .35, volume: .065, waveform: "sawtooth" },
+          { frequency: 315, endFrequency: 390, delay: .32, duration: .4, volume: .065, waveform: "sawtooth" },
+          { frequency: 490, delay: .75, duration: .23, volume: .055, waveform: "triangle" }
+        ]);
+      }
+
+      function playFailureSound() {
+        playAudioCue([
+          { frequency: 390, endFrequency: 280, delay: 0, duration: .42, volume: .08, waveform: "triangle" },
+          { frequency: 250, endFrequency: 120, delay: .28, duration: .72, volume: .075, waveform: "sawtooth" }
+        ]);
       }
 
       function showGameNotification(title, detail, type) {
@@ -1158,6 +1359,26 @@
         notificationStack.textContent = "";
       }
 
+      function emitParticles(x, y, color, count, speed = 90) {
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+        const available = Math.max(0, 180 - game.particles.length);
+        for (let index = 0; index < Math.min(count, available); index += 1) {
+          const angle = Math.random() * Math.PI * 2;
+          const velocity = speed * (.35 + Math.random() * .65);
+          const lifetime = 420 + Math.random() * 480;
+          game.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * velocity,
+            vy: Math.sin(angle) * velocity - speed * .15,
+            color,
+            radius: 1 + Math.random() * 2,
+            life: lifetime,
+            maxLife: lifetime
+          });
+        }
+      }
+
       function applyPositionPenalty(active, time) {
         const { part } = active;
         if (game.level !== 2 || part.positionPenaltyApplied) return;
@@ -1178,7 +1399,8 @@
           expiresAt: part.positionPenaltyUntil
         };
         showGameNotification("MISPOSITIONED", `Station ${game.stations[active.lane.stationIndex].label} required · 5s penalty`, "incorrect-measurement");
-        playSortFeedback(false);
+        emitParticles(game.stations[active.lane.stationIndex].x, game.stations[active.lane.stationIndex].y, "#ed8c78", 12, 72);
+        playSortFeedback("mistake");
       }
 
       function submitSort(choice) {
@@ -1280,6 +1502,7 @@
           if (nodeChainCompleted) {
             message += ` THREE-NODE CHAIN · +${Math.round(nodeChainBonus * comboMultiplier)} pts and +8s.`;
           }
+          playComboFeedback(game.combo);
         } else {
           game.sortMistakes += 1;
           game.combo = 0;
@@ -1290,6 +1513,15 @@
             `Δ ${signedDifference} · target ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm`,
             "incorrect-measurement");
         }
+        const route = partRouteForLane(active.laneIndex);
+        const impactPoint = partRoutePoint(route, part.progress);
+        emitParticles(
+          impactPoint.x,
+          impactPoint.y,
+          grade === "mistake" ? "#ed8c78" : grade === "perfect" ? "#f0d58e" : "#78c4b2",
+          grade === "perfect" ? 26 : grade === "clean" ? 14 : 18,
+          grade === "perfect" ? 112 : 78
+        );
         game.sortFeedback = {
           id: part.id,
           grade,
@@ -1301,7 +1533,7 @@
         part.state = "departing";
         part.departingAt = performance.now();
         game.activePartId = null;
-        playSortFeedback(grade !== "mistake");
+        playSortFeedback(grade);
         if (game.levelSorted >= currentLevel().quota
           && (game.level !== 2 || game.multiNodeChains >= 1)) completeLevel();
       }
@@ -1372,26 +1604,24 @@
         if (game.level > 1) {
           instruction = "Lane destinations rotate every three parts. Check the station label, then aim the needle before sorting.";
         } else if (game.levelSorted >= 3) {
-          instruction = "Assistance reduced. Use the live chart readings to finish the quota.";
+            instruction = "Assistance reduced. Use live readings to finish the quota.";
         } else if (!stationAimed) {
-          instruction = "STEP 1 · Aim the azimuth needle at Station A. Click the station or use the arrow keys; sorting unlocks when the bearing lines up.";
+            instruction = "STEP 1 · Aim at Station A. Click it or use the arrow keys.";
         } else if (game.levelSorted > 0) {
-          instruction = "Good work. Compare the jaw opening with each target band; ACCEPT in-range parts and REJECT out-of-range parts.";
+            instruction = "Compare the jaw opening with the target band. ACCEPT in-range; REJECT out-of-range.";
         } else if (!active) {
-          instruction = "STEP 2 · Follow the single inbound lane. Match the jaws to the part width with A/D (0.1 mm), Shift+A/D (1 mm), or drag a jaw.";
+            instruction = "STEP 2 · Match jaws to width with A/D or drag a jaw.";
         } else {
           const { part } = active;
           const partWithinTolerance = part.width >= part.targetMin && part.width <= part.targetMax;
           const reading = (game.targetJawRight - game.targetJawLeft) / JAW_UNIT;
           const readingWithinTolerance = reading >= part.targetMin && reading <= part.targetMax;
           if (partWithinTolerance && readingWithinTolerance) {
-            instruction = `STEP 3 · ${part.width.toFixed(1)} mm is within ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm. Press ACCEPT; an exact match is PERFECT.`;
+            instruction = `STEP 3 · In range. ACCEPT; an exact match is PERFECT.`;
           } else if (partWithinTolerance) {
-            instruction = `STEP 3 · Set the jaws to ${part.width.toFixed(1)} mm so the reading enters ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm, then ACCEPT.`;
-          } else if (!readingWithinTolerance) {
-            instruction = `STEP 3 · ${part.width.toFixed(1)} mm is outside ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm. Match the width and press REJECT.`;
+            instruction = `STEP 3 · Set jaws to ${part.width.toFixed(1)} mm (band ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)}), then ACCEPT.`;
           } else {
-            instruction = `STEP 3 · This ${part.width.toFixed(1)} mm part is outside tolerance. Set the jaws to its width, then REJECT it.`;
+            instruction = `STEP 3 · Outside tolerance. Set ${part.width.toFixed(1)} mm, then REJECT.`;
           }
         }
         setTextContent(lessonInstruction, instruction);
@@ -1412,10 +1642,13 @@
         setTextContent(measurementReadout,
           `${((game.jawRight - game.jawLeft) / JAW_UNIT).toFixed(1)} mm`);
         setTextContent(targetReadout, targetPart
-          ? `#${String(targetPart.id).padStart(4, "0")} · ${targetPart.width.toFixed(1)} mm · ${targetPart.targetMin.toFixed(1)}–${targetPart.targetMax.toFixed(1)} mm`
+          ? game.level === 2
+            ? `${targetPart.width.toFixed(1)} / ${targetPart.targetMin.toFixed(1)}–${targetPart.targetMax.toFixed(1)}`
+            : `#${String(targetPart.id).padStart(4, "0")} · ${targetPart.width.toFixed(1)} mm · ${targetPart.targetMin.toFixed(1)}–${targetPart.targetMax.toFixed(1)} mm`
           : "No incoming target");
-        setTextContent(stationReadout, `Station ${station.label}`);
-        setTextContent(azimuthReadout, formatBearing(game.heading));
+        setTextContent(stationReadout, game.level === 2
+          ? `${station.label} · ${formatBearing(game.heading)}`
+          : `Station ${station.label} · ${formatBearing(game.heading)}`);
         setTextContent(incomingIndicators, lanes.map((lane, index) => {
           const part = lane.part;
           if (!part) {
@@ -1428,7 +1661,9 @@
             : part.state === "departing" ? "DEPARTING"
               : part.state === "queued" ? "QUEUED" : "INBOUND";
           const destination = game.stations[part.stationIndex].label;
-          return `L${index + 1} · #${String(part.id).padStart(4, "0")} → ${destination} · ${part.width.toFixed(1)} mm · ${state}${part.highValue ? " · PRECISION" : ""}`;
+          return game.level === 2
+            ? `L${index + 1} #${String(part.id).padStart(4, "0")}→${destination} ${part.width.toFixed(1)}${part.highValue ? "*" : ""} ${state === "AT STATION" ? "DOCKED" : state === "DEPARTING" ? "OUT" : state}`
+            : `L${index + 1} · #${String(part.id).padStart(4, "0")} → ${destination} · ${part.width.toFixed(1)} mm · ${state}${part.highValue ? " · PRECISION" : ""}`;
         }).join("\n"));
 
         stormIndicator.classList.remove("clear", "warning", "active");
@@ -1445,10 +1680,12 @@
           if (game.stormNotificationCycle !== cycle) {
             game.stormNotificationCycle = cycle;
             showGameNotification("STORM APPROACHING", `Routes may be obstructed in ${storm.secondsRemaining}s`, "storm-approaching");
+            emitParticles(storm.x, storm.y, "#ed8c78", 16, 74);
+            playStormWarning();
           }
         } else if (storm?.phase === "active") {
           stormIndicator.classList.add("active");
-          setTextContent(stormIndicator, "Storm active · check routes");
+          setTextContent(stormIndicator, "Storm active");
         } else {
           stormIndicator.classList.add("clear");
           setTextContent(stormIndicator, "Storms clear");
@@ -1488,13 +1725,13 @@
           const warningAction = active && !stationAimed
             ? ` Aim at ${game.stations[stationIndex].label}; wrong-node attempt costs 5s.`
             : " Prepare to move the rig hub.";
-          setTextContent(sortStatus,
-            `STORM WARNING · ${storm.secondsRemaining}s.${warningAction}`);
+          setTextContent(sortStatus, game.level === 2
+            ? `STORM WARNING · ${storm.secondsRemaining}s · PREPARE HUB`
+            : `STORM WARNING · ${storm.secondsRemaining}s.${warningAction}`);
         } else if (stormBlocked) {
           const station = game.stations[stationIndex];
           setTextContent(sortActivePart, `#${String(active.part.id).padStart(4, "0")} · STATION ${station.label}`);
-          setTextContent(sortStatus,
-            `STORM BLOCKS ${station.label} · DRAG HUB CLEAR.`);
+          setTextContent(sortStatus, `STORM BLOCKS ${station.label} · MOVE HUB.`);
         } else if (active) {
           const station = game.stations[active.lane.stationIndex];
           setTextContent(sortActivePart,
@@ -1512,17 +1749,19 @@
             : "";
           setTextContent(sortStatus, !stationAimed
             ? game.level === 2
-              ? `Aim at Station ${station.label}${family}. First wrong-node attempt costs 5s and resets combo.`
+              ? `Aim ${station.label} · wrong node costs 5s + combo.`
               : `Aim at Station ${station.label}${family} to unlock sorting.`
+            : game.level === 2
+              ? choice
             : showMeasurementAid
-              ? `PART ${active.part.width.toFixed(1)} mm · JAWS ${reading.toFixed(1)} mm · BAND ${active.part.targetMin.toFixed(1)}–${active.part.targetMax.toFixed(1)} · ${measurementClassifies ? "READY" : "ADJUST"} / ${choice}`
+              ? `${measurementClassifies ? "READY" : "ADJUST JAWS"} · ${choice}`
               : `Part ${active.part.width.toFixed(1)} mm · band ${active.part.targetMin.toFixed(1)}–${active.part.targetMax.toFixed(1)} mm · ${choice}.`);
         } else {
           setTextContent(sortActivePart, "WAITING FOR PART");
           const incoming = game.lanes.slice(0, currentLevel().laneCount)
             .find((lane) => lane.part && lane.part.state !== "departing");
           setTextContent(sortStatus, showMeasurementAid && incoming
-            ? `NEXT ${incoming.part.width.toFixed(1)} mm · BAND ${incoming.part.targetMin.toFixed(1)}–${incoming.part.targetMax.toFixed(1)} · JAWS ${((game.targetJawRight - game.targetJawLeft) / JAW_UNIT).toFixed(1)} mm`
+            ? "PART INBOUND · READ ITS TARGET BAND"
             : storm?.phase === "active"
               ? "STORM ACTIVE · follow clear routes; drag hub if blocked."
               : game.level === 2
@@ -1538,7 +1777,7 @@
         challengeReadout.hidden = game.level !== 2;
         if (game.level === 2) {
           setTextContent(challengeReadout,
-            `UNBROKEN CHAIN ${Math.min(game.multiNodeChains, 1)}/1 · VISIT NODES ${game.multiNodeStations.length}/3 · PERFECT RUN ${game.perfectStreak} (BEST ${game.bestPerfectStreak})`);
+            `CHAIN ${Math.min(game.multiNodeChains, 1)}/1 · NODES ${game.multiNodeStations.length}/3 · PERFECT ${game.perfectStreak} (BEST ${game.bestPerfectStreak})`);
         }
         setTextContent(acceptedParts, String(game.acceptedParts));
         setTextContent(rejectedParts, String(game.rejectedParts));
@@ -1588,6 +1827,8 @@
         if (game.phase !== "playing") return;
         const level = currentLevel();
         clearGameNotifications();
+        emitParticles(RIG.x, RIG.y, "#ed8c78", 34, 138);
+        playFailureSound();
         game.phase = "failed";
         game.activePartId = null;
         game.dragMode = null;
@@ -1653,13 +1894,14 @@
         const now = performance.now();
         const level = currentLevel();
         clearGameNotifications();
+        prepareGameAudio();
         game.phase = "playing";
         gameHud.classList.toggle("level-two", game.level === 2);
         menu.hidden = true;
         completionPanel.hidden = true;
         failurePanel.hidden = true;
         gameHud.hidden = false;
-        jawReadout.hidden = false;
+        jawReadout.hidden = true;
         game.timerDeadline = now + level.timeMs;
         game.stormEpoch = game.level === 2 ? now : 0;
         game.stormNotificationCycle = -1;
@@ -1814,6 +2056,23 @@
         for (let y = 70; y < HEIGHT; y += 64) line(48, y, WIDTH - 48, y, context.strokeStyle);
         context.restore();
 
+        context.save();
+        context.lineWidth = 1;
+        for (let band = 0; band < 7; band += 1) {
+          context.beginPath();
+          for (let x = 56; x <= WIDTH - 56; x += 56) {
+            const phase = x * .009 + band * .85;
+            const y = 150 + band * 62
+              + Math.sin(phase + time * .00042) * 7
+              + Math.sin(phase * .48 - time * .00025) * 4;
+            if (x === 56) context.moveTo(x, y);
+            else context.lineTo(x, y);
+          }
+          context.strokeStyle = `rgba(120, 196, 178, ${.025 + (band % 3) * .008})`;
+          context.stroke();
+        }
+        context.restore();
+
         context.strokeStyle = "rgba(221, 208, 162, .4)";
         context.lineWidth = 1;
         context.strokeRect(34, 34, WIDTH - 68, HEIGHT - 68);
@@ -1957,6 +2216,20 @@
         context.arc(station.x, station.y, 23, 0, Math.PI * 2);
         context.fillStyle = "rgba(8, 32, 43, .78)";
         context.fill();
+        const pulse = .5 + Math.sin(time * .004 + index) * .5;
+        if (selected || processing || game.level === 1) {
+          context.save();
+          context.shadowColor = color;
+          context.shadowBlur = 9 + pulse * 8;
+          context.beginPath();
+          context.arc(station.x, station.y, 28 + pulse * 3, 0, Math.PI * 2);
+          context.strokeStyle = selected || processing
+            ? `rgba(240, 213, 142, ${.24 + pulse * .3})`
+            : `rgba(120, 196, 178, ${.14 + pulse * .18})`;
+          context.lineWidth = 1.5;
+          context.stroke();
+          context.restore();
+        }
         context.strokeStyle = color;
         context.lineWidth = 1.5;
         context.stroke();
@@ -1978,7 +2251,7 @@
         text(blocked ? "ROUTE BLOCKED" : processing ? "MEASURE NOW" : selected ? "AIMED" : `FIX 0${index + 1}`, station.x, station.y - 43, 8, blocked ? "#ed8c78" : processing || selected ? palette.gold : color, "center", 1.2);
       }
 
-      function drawBearing(from, to, label, active = false, blocked = false) {
+      function drawBearing(from, to, label, active = false, blocked = false, time = 0) {
         const angle = Math.atan2(to.y - from.y, to.x - from.x);
         const startX = from.x + Math.cos(angle) * 25;
         const startY = from.y + Math.sin(angle) * 25;
@@ -1986,6 +2259,7 @@
         const endY = to.y - Math.sin(angle) * 57;
         context.save();
         context.setLineDash(blocked ? [4, 5] : active ? [] : [5, 8]);
+        context.lineDashOffset = -time * .025;
         line(
           startX,
           startY,
@@ -1995,6 +2269,19 @@
           blocked || active ? 1.5 : 1
         );
         context.restore();
+        if (!blocked) {
+          const progress = (time * .00012) % 1;
+          const markerX = startX + (endX - startX) * progress;
+          const markerY = startY + (endY - startY) * progress;
+          context.save();
+          context.beginPath();
+          context.arc(markerX, markerY, 1.5 + Math.sin(time * .01) * .6, 0, Math.PI * 2);
+          context.fillStyle = active ? "rgba(120, 196, 178, .78)" : "rgba(216, 182, 110, .48)";
+          context.shadowColor = active ? palette.teal : palette.gold;
+          context.shadowBlur = active ? 9 : 5;
+          context.fill();
+          context.restore();
+        }
         text(label, (startX + endX) / 2, (startY + endY) / 2 - 10, 8, blocked ? "#ed8c78" : palette.muted, "center", 1);
       }
 
@@ -2033,7 +2320,7 @@
         };
       }
 
-      function drawPartRoutes() {
+      function drawPartRoutes(time) {
         game.lanes.slice(0, currentLevel().laneCount).forEach((_, index) => {
           const route = partRouteForLane(index);
           context.save();
@@ -2041,6 +2328,7 @@
           context.moveTo(route.start.x, route.start.y);
           context.quadraticCurveTo(route.control.x, route.control.y, route.end.x, route.end.y);
           context.setLineDash([3, 9]);
+          context.lineDashOffset = -time * .035;
           context.strokeStyle = "rgba(120, 196, 178, .2)";
           context.lineWidth = 1.5;
           context.stroke();
@@ -2060,6 +2348,32 @@
           context.lineTo(-4, 4);
           context.closePath();
           context.fillStyle = "rgba(120, 196, 178, .42)";
+          context.fill();
+          context.restore();
+
+          const current = partRoutePoint(route, (time * .00007 + index / 3) % 1);
+          context.beginPath();
+          context.arc(current.x, current.y, 2, 0, Math.PI * 2);
+          context.fillStyle = "rgba(120, 196, 178, .34)";
+          context.fill();
+        });
+      }
+
+      function drawParticles(delta) {
+        const seconds = delta / 1000;
+        game.particles = game.particles.filter((particle) => particle.life > 0);
+        game.particles.forEach((particle) => {
+          particle.life -= delta;
+          particle.x += particle.vx * seconds;
+          particle.y += particle.vy * seconds;
+          particle.vy += 38 * seconds;
+          context.save();
+          context.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+          context.fillStyle = particle.color;
+          context.shadowColor = particle.color;
+          context.shadowBlur = 8;
+          context.beginPath();
+          context.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
           context.fill();
           context.restore();
         });
@@ -2427,12 +2741,13 @@
         context.clearRect(0, 0, WIDTH, HEIGHT);
         drawBackground(time);
         drawStorm(time);
+        drawParticles(delta);
         drawHeader(time);
-        drawPartRoutes();
+        drawPartRoutes(time);
         game.stations.slice(0, level.stationCount).forEach((station, index) => {
           const selected = game.selectedTarget?.type === "station" && game.selectedTarget.index === index;
           const blocked = stationRouteBlocked(index, time);
-          drawBearing(station, RIG, blocked ? "ROUTE BLOCKED" : station.reading, selected || game.level === 1, blocked);
+          drawBearing(station, RIG, blocked ? "ROUTE BLOCKED" : station.reading, selected || game.level === 1, blocked, time);
           drawStation(station, index, time);
         });
         drawParts();
@@ -2469,6 +2784,7 @@
         game.selectedTarget = { type, index };
         game.selectionPinned = true;
         game.targetHeading = targetBearing(type, index);
+        playCompassRotationSound();
       }
 
       function updateSelectedTarget() {
@@ -2515,6 +2831,7 @@
         game.targetJawLeft = midpoint - gap / 2;
         game.targetJawRight = midpoint + gap / 2;
         game.jawFeedbackUntil = performance.now() + 240;
+        playCaliperAdjustmentSound();
         updateJawReadout();
         return true;
       }
@@ -2536,6 +2853,7 @@
           game.targetJawRight = nextPosition;
         }
         game.jawFeedbackUntil = performance.now() + 240;
+        playCaliperAdjustmentSound();
         updateJawReadout();
         return true;
       }
@@ -2591,6 +2909,7 @@
           game.dragMode = "needle";
           game.selectionPinned = false;
           game.targetHeading = (Math.atan2(dy, dx) * 180 / Math.PI + 450) % 360;
+          playCompassRotationSound();
         } else return;
 
         canvas.focus();
@@ -2614,6 +2933,7 @@
           if (game.selectedTarget) {
             game.selectionPinned = true;
             game.targetHeading = targetBearing(game.selectedTarget.type, game.selectedTarget.index);
+            playCompassRotationSound();
           }
           positionJawReadout();
         } else if (game.dragMode === "left" || game.dragMode === "right") {
@@ -2623,6 +2943,7 @@
           const dy = point.y - RIG.y;
           if (Math.hypot(dx, dy) >= 12) {
             game.targetHeading = (Math.atan2(dy, dx) * 180 / Math.PI + 450) % 360;
+            playCompassRotationSound();
           }
         }
       });
@@ -2652,6 +2973,7 @@
           const direction = event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : -1;
           const step = event.key === "ArrowUp" || event.key === "ArrowDown" ? .1 : 1;
           game.targetHeading = (game.targetHeading + direction * step * (event.shiftKey ? 10 : 1) + 360) % 360;
+          playCompassRotationSound();
         }
       });
       canvas.addEventListener("keyup", (event) => {
