@@ -261,8 +261,7 @@
       box-shadow: 0 0 18px rgba(237, 140, 120, .38);
     }
 
-    .sort-heading,
-    .sort-score {
+    .sort-heading {
       color: #90a99f;
       font-size: 7px;
       letter-spacing: .12em;
@@ -288,7 +287,51 @@
     .sort-status.perfect { color: #f0d58e; }
     .sort-status.clean { color: #78c4b2; }
     .sort-status.mistake { color: #ed8c78; }
-    .sort-score { margin-top: 5px; }
+    .score-total {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-top: 7px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(216, 182, 110, .26);
+    }
+
+    .score-total span,
+    .combo-readout,
+    .sort-counts {
+      color: #90a99f;
+      font-size: 7px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .score-total strong {
+      color: #f0d58e;
+      font-size: 15px;
+      letter-spacing: .04em;
+    }
+
+    .combo-readout {
+      display: flex;
+      justify-content: space-between;
+      gap: 5px;
+      margin-top: 4px;
+      color: #78c4b2;
+    }
+
+    .sort-counts {
+      display: grid;
+      gap: 3px;
+      margin-top: 5px;
+    }
+
+    .sort-counts div {
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .sort-counts strong { color: #e0d4ad; }
 
     .sort-actions {
       display: flex;
@@ -417,7 +460,7 @@
             <li>Read the incoming part's target width and its stated tolerance before measuring.</li>
             <li>Each inbound lane sends a uniquely shaped, numbered part toward its matching measurement station. Compare its width with the displayed target range.</li>
             <li>Use the arrow keys to rotate the azimuth needle (left/right: 1°, up/down: 0.1°; hold Shift for 10° or 1° steps). Click a station or inbound lane to aim at it, or drag the needle/compass ring. Match the part's width with A/D or the caliper jaws.</li>
-            <li>When a part reaches its station, set the vernier opening to its displayed width. An exact width match earns PERFECT; an in-range measurement earns CLEAN; an invalid measurement or incorrect ACCEPT/REJECT choice is a MISTAKE.</li>
+            <li>When a part reaches its station, set the vernier opening to its displayed width. An exact width match earns PERFECT; an in-range measurement earns CLEAN; an invalid measurement or incorrect ACCEPT/REJECT choice is a MISTAKE. Clean sorts are worth 100 points and perfect sorts 150 before the combo multiplier. It starts at 1× and grows by 0.25× per additional consecutive correct sort, up to 3×; mistakes reset it.</li>
           </ol>
           <div class="menu-buttons">
             <button id="back-button" class="menu-button primary" type="button">Back to Menu</button>
@@ -429,7 +472,17 @@
           <div id="sort-heading" class="sort-heading">Station Sort</div>
           <div id="sort-active-part" class="sort-active-part">Waiting for a part</div>
           <output id="sort-status" class="sort-status" aria-live="polite" aria-atomic="true">A part will be ready when it reaches a station.</output>
-          <div id="sort-score" class="sort-score">0 perfect · 0 clean · 0 mistakes</div>
+          <div class="score-total"><span>Score</span><strong id="current-score">0</strong></div>
+          <div class="combo-readout">
+            <span id="current-combo">COMBO 0 · ×1.00</span>
+            <span id="highest-combo">BEST 0</span>
+          </div>
+          <div class="sort-counts" aria-label="Sorting totals">
+            <div><span>Perfect passes</span><strong id="perfect-passes">0</strong></div>
+            <div><span>Accepted</span><strong id="accepted-parts">0</strong></div>
+            <div><span>Rejected</span><strong id="rejected-parts">0</strong></div>
+            <div><span>Mistakes</span><strong id="sort-mistakes">0</strong></div>
+          </div>
           <div class="sort-actions">
             <button id="accept-button" class="sort-action accept" type="button" disabled>Accept</button>
             <button id="reject-button" class="sort-action reject" type="button" disabled>Reject</button>
@@ -450,6 +503,7 @@
     Click a measurement station or inbound lane to aim at it. Drag the needle or compass ring to set a bearing. Drag either jaw to adjust it independently. The current bearing and jaw opening are displayed.
     Incoming parts display an identification number, actual width, and target tolerance range. Part sizes become more varied as the survey continues.
     When a part reaches a station, match the vernier opening to its width. An exact match is perfect; an in-range measurement is clean; an invalid measurement or incorrect sort choice is a mistake. ACCEPT readings inside the target range and REJECT readings outside it.
+    Correct consecutive sorts increase the combo multiplier, perfect passes earn bonus points, and mistakes reset the combo. The HUD shows score, highest combo, perfect passes, accepts, and rejects.
   </p>
   <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
   <p id="part-announcement" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
@@ -484,9 +538,13 @@
         partSequence: 0,
         activePartId: null,
         sortFeedback: null,
-        perfectSorts: 0,
-        cleanSorts: 0,
         sortMistakes: 0,
+        score: 0,
+        combo: 0,
+        highestCombo: 0,
+        perfectPasses: 0,
+        acceptedParts: 0,
+        rejectedParts: 0,
         audioContext: null,
         stations: [
           { x: 262, y: 235, label: "A", reading: "042°", state: "set" },
@@ -536,7 +594,13 @@
       const jawReadout = document.querySelector("#jaw-readout");
       const sortActivePart = document.querySelector("#sort-active-part");
       const sortStatus = document.querySelector("#sort-status");
-      const sortScore = document.querySelector("#sort-score");
+      const currentScore = document.querySelector("#current-score");
+      const currentCombo = document.querySelector("#current-combo");
+      const highestCombo = document.querySelector("#highest-combo");
+      const perfectPasses = document.querySelector("#perfect-passes");
+      const acceptedParts = document.querySelector("#accepted-parts");
+      const rejectedParts = document.querySelector("#rejected-parts");
+      const sortMistakes = document.querySelector("#sort-mistakes");
       const acceptButton = document.querySelector("#accept-button");
       const rejectButton = document.querySelector("#reject-button");
 
@@ -584,9 +648,13 @@
         game.partSequence = 0;
         game.activePartId = null;
         game.sortFeedback = null;
-        game.perfectSorts = 0;
-        game.cleanSorts = 0;
         game.sortMistakes = 0;
+        game.score = 0;
+        game.combo = 0;
+        game.highestCombo = 0;
+        game.perfectPasses = 0;
+        game.acceptedParts = 0;
+        game.rejectedParts = 0;
         game.lanes.forEach((lane, index) => {
           lane.part = createPart(index, now);
           lane.nextSpawnAt = now + 9000 + index * 1400;
@@ -672,13 +740,29 @@
           message = `MISTAKE: ${reading.toFixed(1)} mm is outside ${part.targetMin.toFixed(1)}–${part.targetMax.toFixed(1)} mm; part is ${part.width.toFixed(1)} mm (Δ ${signedDifference}).`;
         }
 
-        if (grade === "perfect") game.perfectSorts += 1;
-        else if (grade === "clean") game.cleanSorts += 1;
-        else game.sortMistakes += 1;
+        if (choice === "accept") game.acceptedParts += 1;
+        else game.rejectedParts += 1;
+        let pointsAwarded = 0;
+        let comboMultiplier = 1;
+        if (grade === "perfect" || grade === "clean") {
+          game.combo += 1;
+          game.highestCombo = Math.max(game.highestCombo, game.combo);
+          comboMultiplier = Math.min(3, 1 + (game.combo - 1) * .25);
+          pointsAwarded = Math.round((grade === "perfect" ? 150 : 100) * comboMultiplier);
+          game.score += pointsAwarded;
+          if (grade === "perfect" && choice === "accept") game.perfectPasses += 1;
+          message += ` +${pointsAwarded} pts · ×${comboMultiplier.toFixed(2)} combo.`;
+        } else {
+          game.sortMistakes += 1;
+          game.combo = 0;
+          message += " Combo reset · +0 pts.";
+        }
         game.sortFeedback = {
           id: part.id,
           grade,
           message,
+          pointsAwarded,
+          comboMultiplier,
           expiresAt: performance.now() + 3200
         };
         part.state = "departing";
@@ -710,7 +794,14 @@
           setTextContent(sortActivePart, "WAITING FOR PART");
           setTextContent(sortStatus, "Parts are moving to their stations. Sorting unlocks on arrival.");
         }
-        setTextContent(sortScore, `${game.perfectSorts} perfect · ${game.cleanSorts} clean · ${game.sortMistakes} mistakes`);
+        setTextContent(currentScore, String(game.score));
+        const multiplier = game.combo ? Math.min(3, 1 + (game.combo - 1) * .25) : 1;
+        setTextContent(currentCombo, `COMBO ${game.combo} · ×${multiplier.toFixed(2)}`);
+        setTextContent(highestCombo, `BEST ${game.highestCombo}`);
+        setTextContent(perfectPasses, String(game.perfectPasses));
+        setTextContent(acceptedParts, String(game.acceptedParts));
+        setTextContent(rejectedParts, String(game.rejectedParts));
+        setTextContent(sortMistakes, String(game.sortMistakes));
         acceptButton.disabled = !active;
         rejectButton.disabled = !active;
       }
@@ -757,9 +848,13 @@
         game.partSequence = 0;
         game.activePartId = null;
         game.sortFeedback = null;
-        game.perfectSorts = 0;
-        game.cleanSorts = 0;
         game.sortMistakes = 0;
+        game.score = 0;
+        game.combo = 0;
+        game.highestCombo = 0;
+        game.perfectPasses = 0;
+        game.acceptedParts = 0;
+        game.rejectedParts = 0;
         game.lanes.forEach((lane) => {
           lane.part = null;
           lane.nextSpawnAt = 0;
