@@ -56,6 +56,8 @@
 
     canvas {
       display: block;
+      cursor: crosshair;
+      touch-action: none;
       width: 100%;
       height: 100%;
     }
@@ -289,7 +291,7 @@
 <body>
   <main aria-label="Compass Caliper game">
     <div class="chart-frame">
-      <canvas id="chart" tabindex="0" role="application" aria-keyshortcuts="A D Shift+A Shift+D ArrowLeft ArrowRight" aria-describedby="rig-controls" aria-label="A nautical sea chart with an adjustable azimuth caliper">
+      <canvas id="chart" tabindex="0" role="application" aria-keyshortcuts="A D Shift+A Shift+D ArrowLeft ArrowRight ArrowUp ArrowDown" aria-describedby="rig-controls" aria-label="A nautical sea chart with an adjustable azimuth caliper">
         Compass Caliper sea chart game environment.
       </canvas>
       <section id="main-menu" class="main-menu" aria-label="Main menu">
@@ -313,7 +315,7 @@
           <h2 id="instructions-title">How to Survey</h2>
           <ol>
             <li>Read the incoming part's target width and its stated tolerance before measuring.</li>
-            <li>Use A/D for 0.1 mm adjustments (Shift+A/D for 1 mm steps), or drag either jaw. Match the part's width, then compare your reading to the target.</li>
+            <li>Use the arrow keys to rotate the azimuth needle (left/right: 1°, up/down: 0.1°; hold Shift for 10° or 1° steps). Click a station or inbound lane to aim at it, or drag the needle/compass ring. Match the part's width with A/D or the caliper jaws.</li>
             <li>Sort the part into <strong>ACCEPT</strong> only when its measured width is within the exact stated tolerance. Sort parts outside that limit into <strong>REJECT</strong>; do not round an out-of-tolerance reading into a pass.</li>
           </ol>
           <div class="menu-buttons">
@@ -333,8 +335,8 @@
   </p>
   <p id="rig-controls" class="visually-hidden">
     During play, press A to narrow the caliper jaws and D to widen them in 0.1 millimeter steps; hold Shift for 1 millimeter steps.
-    Use the left and right arrow keys to rotate the azimuth needle.
-    Drag either jaw to adjust it independently, or drag the needle to set its bearing. The jaw opening is displayed in millimeters.
+    Use the left and right arrow keys to rotate the azimuth needle by 1 degree, or the up and down arrow keys for 0.1 degree steps. Hold Shift for 10 degree or 1 degree steps, respectively.
+    Click a measurement station or inbound lane to aim at it. Drag the needle or compass ring to set a bearing. Drag either jaw to adjust it independently. The current bearing and jaw opening are displayed.
   </p>
   <p id="measurement-announcement" class="visually-hidden" aria-live="polite"></p>
   <script>
@@ -351,6 +353,8 @@
         elapsed: 0,
         heading: 28,
         targetHeading: 28,
+        selectedTarget: null,
+        selectionPinned: false,
         jawLeft: -70,
         jawRight: 70,
         targetJawLeft: -70,
@@ -416,6 +420,8 @@
       function restartGame() {
         game.heading = 28;
         game.targetHeading = 28;
+        game.selectedTarget = null;
+        game.selectionPinned = false;
         game.jawLeft = -70;
         game.jawRight = 70;
         game.targetJawLeft = -70;
@@ -515,9 +521,9 @@
         context.translate(x, y);
         context.strokeStyle = "rgba(211, 198, 155, .44)";
         context.lineWidth = 1;
-        for (let i = 0; i < 32; i++) {
-          const angle = i * Math.PI / 16;
-          const major = i % 4 === 0;
+        for (let i = 0; i < 72; i++) {
+          const angle = i * Math.PI / 36 - Math.PI / 2;
+          const major = i % 6 === 0;
           const inner = radius - (major ? 14 : 7);
           context.beginPath();
           context.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
@@ -534,21 +540,35 @@
         context.strokeStyle = palette.gold;
         context.lineWidth = 2;
         context.stroke();
+        const headingAngle = (game.heading - 90) * Math.PI / 180;
+        context.beginPath();
+        context.moveTo(Math.cos(headingAngle) * (radius - 2), Math.sin(headingAngle) * (radius - 2));
+        context.lineTo(Math.cos(headingAngle) * (radius + 12), Math.sin(headingAngle) * (radius + 12));
+        context.strokeStyle = palette.teal;
+        context.lineWidth = 3;
+        context.stroke();
         context.restore();
         text("N", x, y - radius - 31, 10, palette.gold, "center", 2);
         text("E", x + radius + 18, y, 9, palette.muted, "center", 1);
         text("S", x, y + radius + 17, 9, palette.muted, "center", 1);
         text("W", x - radius - 18, y, 9, palette.muted, "center", 1);
+        for (let bearing = 30; bearing < 360; bearing += 30) {
+          if (bearing % 90 === 0) continue;
+          const angle = (bearing - 90) * Math.PI / 180;
+          text(String(bearing).padStart(3, "0"), x + Math.cos(angle) * (radius + 18), y + Math.sin(angle) * (radius + 18), 7, palette.muted, "center", .2);
+        }
       }
 
       function drawStation(station, index) {
         const active = station.state === "set";
-        const color = active ? palette.teal : "rgba(206, 195, 156, .52)";
+        const selected = game.selectedTarget?.type === "station" && game.selectedTarget.index === index;
+        const color = selected ? palette.gold : active ? palette.teal : "rgba(206, 195, 156, .52)";
         context.save();
         context.setLineDash([4, 5]);
-        context.strokeStyle = active ? "rgba(120, 196, 178, .44)" : "rgba(206, 195, 156, .2)";
+        context.strokeStyle = selected ? "rgba(216, 182, 110, .82)" : active ? "rgba(120, 196, 178, .44)" : "rgba(206, 195, 156, .2)";
+        context.lineWidth = selected ? 2 : 1;
         context.beginPath();
-        context.arc(station.x, station.y, 54, 0, Math.PI * 2);
+        context.arc(station.x, station.y, selected ? 60 : 54, 0, Math.PI * 2);
         context.stroke();
         context.restore();
 
@@ -568,7 +588,7 @@
 
         text(`STATION ${station.label}`, station.x, station.y + 76, 10, palette.ink, "center", 1.7);
         text(station.reading, station.x, station.y + 96, 11, active ? palette.teal : palette.muted, "center", 1.4);
-        text(`FIX 0${index + 1}`, station.x, station.y - 43, 8, palette.muted, "center", 1.2);
+        text(selected ? "AIMED" : `FIX 0${index + 1}`, station.x, station.y - 43, 8, selected ? palette.gold : palette.muted, "center", 1.2);
       }
 
       function drawBearing(from, to, label, active = false) {
@@ -633,9 +653,15 @@
         context.fillStyle = palette.paper;
         context.fill();
 
-        text("AZIMUTH NEEDLE", cx, cy - 111, 9, palette.ink, "center", 1.8);
-        text(`${String(Math.round(game.heading) % 360).padStart(3, "0")}°`, cx + 140, cy - 4, 12, palette.gold, "left", 1.5);
-        text("NAVIGATION BASE  /  TRUE NORTH", cx, cy + 105, 8, palette.muted, "center", 1.2);
+        text("AZIMUTH NEEDLE", cx, cy - 124, 9, palette.ink, "center", 1.8);
+        text(formatBearing(game.heading), cx + 140, cy - 4, 12, palette.gold, "left", 1.5);
+        const aimedLabel = game.selectedTarget
+          ? game.selectedTarget.type === "station"
+            ? `STATION ${game.stations[game.selectedTarget.index].label}`
+            : game.lanes[game.selectedTarget.index].label
+          : "FREE BEARING";
+        text(aimedLabel, cx + 140, cy + 13, 8, palette.teal, "left", 1);
+        text("TRUE BEARING  /  NORTH 000°", cx, cy + 105, 8, palette.muted, "center", 1.2);
 
         const leftPost = game.jawLeft - 18;
         const rightPost = game.jawRight + 18;
@@ -675,25 +701,31 @@
         line(cx + game.jawRight, cy - 17, cx + game.jawRight, cy + 1, jawColor, 2);
         context.restore();
 
-        text("A / D  0.1 mm   SHIFT  1 mm     ← / →  BEARING", cx, 507, 7, palette.muted, "center", .8);
+        text("A / D  0.1 mm   SHIFT  1 mm     ← / →  1°     ↑ / ↓  0.1°", cx, 507, 7, palette.muted, "center", .8);
       }
 
       function drawLanes() {
         const y = 603;
         line(66, 550, WIDTH - 66, 550, "rgba(216, 182, 110, .36)");
         text("PARTS IN TRANSIT", 66, 573, 9, palette.gold, "left", 2);
-        game.lanes.forEach((lane) => {
+        game.lanes.forEach((lane, index) => {
           const x = lane.x;
-          context.strokeStyle = "rgba(185, 198, 172, .32)";
-          context.lineWidth = 1;
+          const selected = game.selectedTarget?.type === "lane" && game.selectedTarget.index === index;
+          context.strokeStyle = selected ? palette.gold : "rgba(185, 198, 172, .32)";
+          context.lineWidth = selected ? 2 : 1;
+          if (selected) {
+            context.shadowColor = palette.gold;
+            context.shadowBlur = 10;
+          }
           context.strokeRect(x - 112, y - 13, 224, 57);
+          context.shadowBlur = 0;
           context.beginPath();
           context.arc(x - 91, y + 15, 6, 0, Math.PI * 2);
           context.strokeStyle = palette.teal;
           context.stroke();
           text(lane.label, x - 75, y - 1, 8, palette.muted, "left", 1.1);
           text(lane.part, x - 75, y + 17, 10, palette.ink, "left", 1.2);
-          text(lane.status, x + 97, y + 16, 7, palette.teal, "right", .8);
+          text(selected ? "AIMED" : lane.status, x + 97, y + 16, 7, selected ? palette.gold : palette.teal, "right", .8);
         });
       }
 
@@ -720,6 +752,7 @@
         game.jawRight += (game.targetJawRight - game.jawRight) * jawEase;
         const headingDelta = ((game.targetHeading - game.heading + 540) % 360) - 180;
         game.heading = (game.heading + headingDelta * headingEase + 360) % 360;
+        updateSelectedTarget();
 
         const feedbackActive = time < game.jawFeedbackUntil;
         if (feedbackActive !== game.jawFeedbackActive) {
@@ -747,6 +780,53 @@
           x: (event.clientX - rect.left) * WIDTH / rect.width,
           y: (event.clientY - rect.top) * HEIGHT / rect.height
         };
+      }
+
+      function targetBearing(type, index) {
+        const target = type === "station" ? game.stations[index] : { x: game.lanes[index].x, y: 618 };
+        return (Math.atan2(target.y - RIG.y, target.x - RIG.x) * 180 / Math.PI + 450) % 360;
+      }
+
+      function bearingDifference(a, b) {
+        return ((a - b + 540) % 360) - 180;
+      }
+
+      function formatBearing(value) {
+        const tenths = Math.round((((value % 360) + 360) % 360) * 10) % 3600;
+        const degrees = Math.floor(tenths / 10);
+        return `${String(degrees).padStart(3, "0")}.${tenths % 10}°`;
+      }
+
+      function selectTarget(type, index) {
+        game.selectedTarget = { type, index };
+        game.selectionPinned = true;
+        game.targetHeading = targetBearing(type, index);
+      }
+
+      function updateSelectedTarget() {
+        if (game.selectionPinned && game.selectedTarget) {
+          const bearing = targetBearing(game.selectedTarget.type, game.selectedTarget.index);
+          if (Math.abs(bearingDifference(game.heading, bearing)) < .5) game.selectionPinned = false;
+          else return;
+        }
+        const targets = [
+          ...game.stations.map((station, index) => ({ type: "station", index })),
+          ...game.lanes.map((lane, index) => ({ type: "lane", index }))
+        ];
+        let closest = null;
+        let closestDistance = Infinity;
+        targets.forEach((target) => {
+          const distance = Math.abs(bearingDifference(game.heading, targetBearing(target.type, target.index)));
+          if (distance < closestDistance - .001) {
+            closest = target;
+            closestDistance = distance;
+          } else if (Math.abs(distance - closestDistance) <= .001
+            && game.selectedTarget?.type === target.type
+            && game.selectedTarget?.index === target.index) {
+            closest = target;
+          }
+        });
+        game.selectedTarget = closestDistance <= 6 ? closest : null;
       }
 
       function updateJawReadout() {
@@ -804,14 +884,25 @@
       canvas.addEventListener("pointerdown", (event) => {
         if (game.phase !== "playing") return;
         const point = canvasPoint(event);
+        const stationIndex = game.stations.findIndex((station) => Math.hypot(point.x - station.x, point.y - station.y) <= 58);
+        if (stationIndex >= 0) {
+          selectTarget("station", stationIndex);
+          canvas.focus();
+          event.preventDefault();
+          return;
+        }
+        const laneIndex = game.lanes.findIndex((lane) => point.x >= lane.x - 112 && point.x <= lane.x + 112 && point.y >= 590 && point.y <= 647);
+        if (laneIndex >= 0) {
+          selectTarget("lane", laneIndex);
+          canvas.focus();
+          event.preventDefault();
+          return;
+        }
         const leftX = RIG.x + game.jawLeft;
         const rightX = RIG.x + game.jawRight;
         const jawHit = (x) => Math.abs(point.x - x) <= 14 && point.y >= RIG.y - 30 && point.y <= RIG.y + 72;
         const dx = point.x - RIG.x;
         const dy = point.y - RIG.y;
-        const angle = (game.targetHeading - 90) * Math.PI / 180;
-        const along = dx * Math.cos(angle) + dy * Math.sin(angle);
-        const across = -dx * Math.sin(angle) + dy * Math.cos(angle);
 
         if (jawHit(leftX)) {
           game.dragMode = "left";
@@ -819,8 +910,11 @@
         } else if (jawHit(rightX)) {
           game.dragMode = "right";
           game.dragOffset = point.x - rightX;
-        } else if (Math.abs(across) <= 14 && along >= -112 && along <= 142) game.dragMode = "needle";
-        else return;
+        } else if (Math.hypot(dx, dy) >= 16 && Math.hypot(dx, dy) <= 150) {
+          game.dragMode = "needle";
+          game.selectionPinned = false;
+          game.targetHeading = (Math.atan2(dy, dx) * 180 / Math.PI + 450) % 360;
+        } else return;
 
         canvas.focus();
         canvas.setPointerCapture(event.pointerId);
@@ -835,7 +929,9 @@
         } else if (game.dragMode === "needle") {
           const dx = point.x - RIG.x;
           const dy = point.y - RIG.y;
-          game.targetHeading = (Math.atan2(dy, dx) * 180 / Math.PI + 450) % 360;
+          if (Math.hypot(dx, dy) >= 12) {
+            game.targetHeading = (Math.atan2(dy, dx) * 180 / Math.PI + 450) % 360;
+          }
         }
       });
 
@@ -855,9 +951,12 @@
           const step = JAW_UNIT * (event.shiftKey ? 1 : .1);
           const gap = game.targetJawRight - game.targetJawLeft;
           if (setJawOpening(gap + (key === "d" ? step : -step))) announceMeasurement();
-        } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
           event.preventDefault();
-          game.targetHeading = (game.targetHeading + (event.key === "ArrowRight" ? 2 : -2) + 360) % 360;
+          game.selectionPinned = false;
+          const direction = event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : -1;
+          const step = event.key === "ArrowUp" || event.key === "ArrowDown" ? .1 : 1;
+          game.targetHeading = (game.targetHeading + direction * step * (event.shiftKey ? 10 : 1) + 360) % 360;
         }
       });
       canvas.addEventListener("keyup", (event) => {
